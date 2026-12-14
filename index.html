@@ -257,7 +257,7 @@
 
         <div class="flex items-center gap-1 bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-600">
           <span class="text-slate-400 hidden xs:inline">代碼：</span>
-          <input id="room-code-input" type="text" value="205-1151" maxlength="16"
+          <input id="room-code-input" type="text" value="201-1151" maxlength="16"
                  class="w-20 sm:w-24 bg-slate-900 text-amber-300 font-mono font-bold px-1.5 py-0.5 rounded border border-slate-600 focus:outline-none focus:border-amber-400 text-center text-xs sm:text-sm" />
           <button onclick="switchClassRoom()" class="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold transition text-xs">
             連線
@@ -286,6 +286,12 @@
           <button id="btn-open-status-modal" onclick="requireTeacherAuth(() => toggleSubmissionStatusModal(true))"
             class="hidden px-2.5 py-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold transition shadow-sm">
             名單進度
+          </button>
+
+          <!-- 僅導師解鎖後顯示：匯出試算表 -->
+          <button id="btn-open-export-csv" onclick="requireTeacherAuth(() => exportAllEvaluationsToCSV())"
+            class="hidden px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition shadow-sm">
+            📊 匯出試算表
           </button>
 
           <!-- 僅導師解鎖後顯示：清空評語/資料 -->
@@ -385,6 +391,10 @@
             class="px-3 py-2 rounded-2xl bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#2D3142] border border-[#D6CFC2] text-xs font-semibold transition flex items-center gap-1.5">
             <span>📋</span> 編輯名單 (<span id="roster-count-badge">6</span>人)
           </button>
+          <button onclick="exportAllEvaluationsToCSV()"
+            class="px-3 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition flex items-center gap-1.5">
+            <span>📊</span> 匯出試算表 (.csv)
+          </button>
           <button onclick="fillAllDemoData()"
             class="px-3 py-2 rounded-2xl bg-[#3D5A80]/10 hover:bg-[#3D5A80]/20 text-[#3D5A80] text-xs font-semibold transition flex items-center gap-1.5">
             <span>✨</span> 一鍵填入示範
@@ -396,7 +406,7 @@
         </div>
       </div>
 
-      <!-- 雙階段步驟導航列：第一步(自評) + 第二步(夥伴互評，人數可調) -->
+      <!-- 雙階段步驟導航列：第一步(自評) + 第二步(夥伴互評，人數可調 & 直接下拉選取夥伴) -->
       <div class="mt-4 sm:mt-6 pt-4 sm:pt-5 border-t border-[#F0EBE1] space-y-3">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-stretch">
 
@@ -421,14 +431,14 @@
             </button>
           </div>
 
-          <!-- 第二步：評量夥伴（人數可自由調整，最少 1 位） -->
+          <!-- 第二步：評量夥伴（人數可自由調整，卡片內可直接開啟下拉表單選同學） -->
           <div class="lg:col-span-8 flex flex-col justify-between bg-[#FAF8F5] rounded-2xl p-3 border border-[#E5DFD5]">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold uppercase tracking-wider text-[#3D5A80] bg-[#3D5A80]/10 px-2.5 py-0.5 rounded-full">
                   第二步｜夥伴互評
                 </span>
-                <span class="text-xs text-[#6B7280] hidden sm:inline">點選分頁切換夥伴</span>
+                <span class="text-xs text-[#6B7280] hidden sm:inline">點擊卡片內姓名可直接下拉選擇夥伴</span>
               </div>
 
               <!-- 夥伴人數動態增減控制列 -->
@@ -447,8 +457,8 @@
               </div>
             </div>
 
-            <!-- 動態生成的夥伴分頁標籤列 (手機端支援雙欄好點選) -->
-            <div id="partner-tabs-container" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <!-- 動態生成的夥伴分頁標籤列（內含直接下拉選單） -->
+            <div id="partner-tabs-container" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             </div>
           </div>
 
@@ -582,9 +592,12 @@
     <div class="no-print mb-4 rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
       <div class="flex items-center gap-2">
         <span class="text-base">🛡️</span>
-        <span><strong>導師專屬檢視模式：</strong>此頁面僅限老師查閱與列印能量卡（每份皆自動排版為 <strong>1 張完整直式 A4 紙</strong>）。離開座位前請記得點擊「立即鎖定」。</span>
+        <span><strong>導師專屬檢視模式：</strong>可匯出全班試算表 (.csv)，或列印能量卡（每份皆自動排版為 <strong>1 張完整直式 A4 紙</strong>）。</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <button onclick="exportAllEvaluationsToCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">
+          📊 匯出試算表 (.csv)
+        </button>
         <button onclick="toggleClearDataModal(true)" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition">
           🗑️ 清空評語/紀錄
         </button>
@@ -612,6 +625,10 @@
         <button onclick="switchMainView('form')"
           class="px-3 py-2 rounded-2xl border border-[#D6CFC2] text-xs font-semibold text-[#4B5563] hover:bg-[#FAF8F5] transition">
           ← 返回填寫
+        </button>
+        <button onclick="exportAllEvaluationsToCSV()"
+          class="px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1">
+          <span>📊</span> 匯出試算表 (.csv)
         </button>
         <button onclick="printSingleStudentA4()"
           class="px-3.5 py-2 rounded-2xl bg-[#3D5A80] hover:bg-[#2F4869] text-white text-xs font-bold shadow-xs transition flex items-center gap-1">
@@ -734,7 +751,7 @@
           <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg">🗑️</span>
           <div>
             <h3 class="text-base font-bold text-[#2D3142]">導師管理：清空評語或作答紀錄</h3>
-            <p class="text-[11px] text-[#6B7280]">操作將同步更新至雲端資料庫（班級代碼：<span id="clear-modal-room-code" class="font-mono font-bold text-[#3D5A80]">205-1151</span>）</p>
+            <p class="text-[11px] text-[#6B7280]">操作將同步更新至雲端資料庫（班級代碼：<span id="clear-modal-room-code" class="font-mono font-bold text-[#3D5A80]">201-1151</span>）</p>
           </div>
         </div>
         <button onclick="toggleClearDataModal(false)" class="w-8 h-8 rounded-full bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#6B7280] flex items-center justify-center font-bold">
@@ -776,13 +793,13 @@
           </div>
         </div>
 
-        <!-- 選項三：清空全班所有評語與分數（保留 36 人名單） -->
+        <!-- 選項三：清空全班所有評語與分數（保留全班名單） -->
         <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
           <div class="flex items-start justify-between gap-3">
             <div>
               <h4 class="text-sm font-bold text-rose-950">3. 清空全班「所有評語與分數」（完全歸零）</h4>
               <p class="text-xs text-rose-800 mt-1 leading-relaxed">
-                刪除目前班級連線室的所有作答紀錄（進度歸零為 0 人），<strong>會完整保留班級 36 位學生名單</strong>，適合測試完畢準備正式施測前使用。
+                刪除目前班級連線室的所有作答紀錄（進度歸零為 0 人），<strong>會完整保留班級學生名單</strong>，適合測試完畢準備正式施測前使用。
               </p>
             </div>
             <button onclick="executeClearAllSubmissions()"
@@ -884,7 +901,7 @@
         <div>
           <h3 class="text-base sm:text-lg font-bold text-[#2D3142]">📊 全班即時繳交進度追蹤（導師專屬）</h3>
           <p class="text-xs text-[#6B7280] mt-0.5">
-            班級代碼：<span id="modal-room-code-display" class="font-mono font-bold text-[#3D5A80]">205-1151</span>
+            班級代碼：<span id="modal-room-code-display" class="font-mono font-bold text-[#3D5A80]">201-1151</span>
           </p>
         </div>
         <button onclick="toggleSubmissionStatusModal(false)" class="w-8 h-8 rounded-full bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#6B7280] flex items-center justify-center font-bold">
@@ -1010,7 +1027,7 @@
   </div>
 
   <!-- =========================================================================
-       核心業務邏輯、手機端響應式互動、導師清空評語功能、整批直式A4輸出引擎
+       核心業務邏輯、夥伴卡片直接下拉選單、試算表匯出 (CSV)、導師清空評語、整批直式A4輸出
   ========================================================================= -->
   <script>
     // 全班預設學生名單
@@ -1037,6 +1054,7 @@
     function updateTeacherAuthUI() {
       const authBtn = document.getElementById("teacher-auth-btn");
       const statusModalBtn = document.getElementById("btn-open-status-modal");
+      const exportCsvBtn = document.getElementById("btn-open-export-csv");
       const clearModalBtn = document.getElementById("btn-open-clear-modal");
       const reportLockIcon = document.getElementById("report-tab-lock-icon");
       const formTools = document.getElementById("teacher-form-tools");
@@ -1047,6 +1065,7 @@
           authBtn.className = "px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50 font-semibold transition flex items-center gap-1";
         }
         if (statusModalBtn) statusModalBtn.classList.remove("hidden");
+        if (exportCsvBtn) exportCsvBtn.classList.remove("hidden");
         if (clearModalBtn) clearModalBtn.classList.remove("hidden");
         if (reportLockIcon) reportLockIcon.textContent = "✨";
         if (formTools) {
@@ -1059,6 +1078,7 @@
           authBtn.className = "px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-semibold transition flex items-center gap-1";
         }
         if (statusModalBtn) statusModalBtn.classList.add("hidden");
+        if (exportCsvBtn) exportCsvBtn.classList.add("hidden");
         if (clearModalBtn) clearModalBtn.classList.add("hidden");
         if (reportLockIcon) reportLockIcon.textContent = "🔒";
         if (formTools) {
@@ -1117,7 +1137,7 @@
         if (typeof action === "function") {
           action();
         } else {
-          showToast("導師權限已解鎖", "您現在可以檢視全班能量卡雷達圖、追蹤已交/未交名單、編輯學生名單，或清空評語紀錄。", "🔓");
+          showToast("導師權限已解鎖", "您現在可以匯出全班試算表 (.csv)、檢視能量卡雷達圖、追蹤已交/未交名單，或清空評語紀錄。", "🔓");
         }
       } else {
         if (errorEl) errorEl.classList.remove("hidden");
@@ -1181,6 +1201,131 @@
     }
 
     // =========================================================================
+    // 導師專用：匯出全班評量彙整試算表 (.csv，含 UTF-8 BOM 防 Excel 亂碼)
+    // =========================================================================
+    function escapeCSVCell(val) {
+      if (val === null || val === undefined) return '""';
+      const str = String(val).replace(/"/g, '""');
+      return `"${str}"`;
+    }
+
+    function exportAllEvaluationsToCSV() {
+      if (!teacherAuthState.isUnlocked) {
+        openTeacherPinModal(() => exportAllEvaluationsToCSV());
+        return;
+      }
+
+      ensureAllStudentsHaveCardData();
+      window.recomputeAggregatedCardsFromCloud();
+
+      const { className, semester } = getClassMeta();
+      const latestMap = getLatestSubmissionsMap();
+
+      const headers = [
+        "班級",
+        "學期別",
+        "座號姓名",
+        "繳交狀態",
+        "被同儕評量人數",
+        "同儕平均_品格態度",
+        "同儕平均_責任自律",
+        "同儕平均_情緒韌性",
+        "同儕平均_合作協作",
+        "同儕平均_主動思考",
+        "同儕平均_同理關懷",
+        "同儕六大面向總平均",
+        "自我檢核_品格態度",
+        "自我檢核_責任自律",
+        "自我檢核_情緒韌性",
+        "自我檢核_合作協作",
+        "自我檢核_主動思考",
+        "自我檢核_同理關懷",
+        "自我檢核六大面向總平均",
+        "本學期最耀眼的兩大超能力",
+        "同學眼中的閃光點（匿名彙整）",
+        "給下學期的溫柔提醒與自我期許"
+      ];
+
+      const rows = window.STUDENTS.map((studentName) => {
+        const card = state.aggregatedCards[studentName] || createEmptyCardData(studentName);
+        const isSubmitted = Boolean(latestMap[studentName]);
+        const hasPeerReviews = card.reviewCount > 0;
+
+        const peerScoresStr = card.dimAvg.map((v) => (hasPeerReviews && v > 0 ? v.toFixed(2) : ""));
+        const peerTotalAvg = hasPeerReviews
+          ? (card.dimAvg.reduce((a, b) => a + b, 0) / 6).toFixed(2)
+          : "";
+
+        const selfScoresStr = card.selfDimAvg.map((v) => (card.hasSelfEval && v > 0 ? v.toFixed(2) : ""));
+        const selfTotalAvg = card.hasSelfEval
+          ? (card.selfDimAvg.reduce((a, b) => a + b, 0) / 6).toFixed(2)
+          : "";
+
+        let superpowers = "";
+        if (hasPeerReviews) {
+          const ranked = DIMENSIONS_DATA.map((dim, idx) => ({ name: dim.name, score: card.dimAvg[idx] || 0 }))
+            .sort((a, b) => b.score - a.score);
+          superpowers = `${ranked[0].name}、${ranked[1].name}`;
+        } else if (card.hasSelfEval) {
+          const ranked = DIMENSIONS_DATA.map((dim, idx) => ({ name: dim.name, score: card.selfDimAvg[idx] || 0 }))
+            .sort((a, b) => b.score - a.score);
+          superpowers = `${ranked[0].name}、${ranked[1].name}（自評）`;
+        }
+
+        const highlightsMerged = card.highlights
+          .map((txt, i) => `【夥伴${String.fromCharCode(65 + i)}】${txt}`)
+          .join("\n");
+
+        const remindersMerged = card.reminders
+          .map((txt, i) => {
+            if (txt.startsWith("【給自己的下學期約定】")) {
+              return txt;
+            }
+            return `【夥伴${String.fromCharCode(65 + i)}】${txt}`;
+          })
+          .join("\n");
+
+        return [
+          className,
+          semester,
+          studentName,
+          isSubmitted ? "已送出" : "未送出",
+          card.reviewCount,
+          ...peerScoresStr,
+          peerTotalAvg,
+          ...selfScoresStr,
+          selfTotalAvg,
+          superpowers,
+          highlightsMerged,
+          remindersMerged
+        ];
+      });
+
+      const csvContent =
+        "\uFEFF" +
+        [headers, ...rows]
+          .map((row) => row.map(escapeCSVCell).join(","))
+          .join("\r\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const todayStr = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `${className}_期末同儕暖心互評彙整表_${todayStr}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(
+        "試算表已成功匯出！",
+        `已下載「${className}_期末同儕暖心互評彙整表_${todayStr}.csv」。\n可直接使用 Excel 或上傳至 Google 試算表開啟分析，所有中文與多行評語皆已自動對齊。`,
+        "📊"
+      );
+    }
+
+    // =========================================================================
     // 導師專用：清空評語與作答紀錄功能 (支援本機與 Firestore 雲端同步清理)
     // =========================================================================
     function toggleClearDataModal(show) {
@@ -1207,11 +1352,9 @@
       }
     }
 
-    // 1. 僅清空所有質性評語文字（保留 1～5 分量表分數）
     async function executeClearQualitativeTextsOnly() {
       if (!teacherAuthState.isUnlocked) return;
 
-      // 清理本機紀錄
       state.localSubmissions.forEach((sub) => {
         if (sub.selfEval) {
           sub.selfEval.highlight = "";
@@ -1225,7 +1368,6 @@
         }
       });
 
-      // 同步清理雲端 Firestore 文件中的文字欄位
       if (window.cloudState && window.cloudState.isReady && window.cloudState.db && window._fb) {
         const { doc, updateDoc } = window._fb;
         const appId = window.cloudState.appId;
@@ -1259,7 +1401,6 @@
       showToast("已清空全班質性評語文字", "所有學生的文字留言（閃光點與溫柔提醒）皆已清空，六大指標分數則完整保留。", "✅");
     }
 
-    // 2. 清除指定單一學生的繳交紀錄
     async function executeClearSingleStudentSubmission() {
       if (!teacherAuthState.isUnlocked) return;
       const selectEl = document.getElementById("clear-single-student-select");
@@ -1293,7 +1434,6 @@
       showToast("已清除該生作答紀錄", `「${targetStudent}」的繳交紀錄已刪除，該生現在可以重新填寫並送出。`, "✅");
     }
 
-    // 3. 清空全班所有評語與分數（完全歸零，保留名單）
     async function executeClearAllSubmissions() {
       if (!teacherAuthState.isUnlocked) return;
 
@@ -1797,6 +1937,22 @@
       }
     }
 
+    // 直接在「夥伴卡片內的下拉表單」切換同學
+    function handleInlinePartnerSelect(partnerIdx, newTarget) {
+      const duplicateIdx = state.partners.findIndex((p, idx) => idx !== partnerIdx && p.target === newTarget);
+      if (duplicateIdx !== -1 && newTarget !== "") {
+        showToast("夥伴重複提醒", `「${newTarget}」已經在【夥伴 ${duplicateIdx + 1}】中評量過囉！請選擇另一位同學。`, "⚠️");
+        renderStepTabs();
+        return;
+      }
+
+      state.partners[partnerIdx].target = newTarget;
+      state.activeStepType = "partner";
+      state.activePartnerIdx = partnerIdx;
+      renderStepTabs();
+      renderEvaluationForm();
+    }
+
     function handleTargetStudentChange() {
       if (state.activeStepType !== "partner") return;
       const newTarget = document.getElementById("target-student-select").value;
@@ -1896,6 +2052,8 @@
       }
 
       const container = document.getElementById("partner-tabs-container");
+      const availableTargets = window.STUDENTS.filter((s) => s !== state.evaluator);
+
       if (container) {
         container.innerHTML = state.partners
           .map((p, idx) => {
@@ -1907,10 +2065,21 @@
               ? "border-[#81B29A] bg-[#81B29A]/10 hover:bg-white"
               : "border-[#E5DFD5] bg-white/70 hover:bg-white";
 
+            const optionsHtml =
+              `<option value="">-- 請選擇夥伴 --</option>` +
+              availableTargets
+                .map((s) => {
+                  const isUsedElsewhere = state.partners.some((other, i) => i !== idx && other.target === s);
+                  return `<option value="${s}" ${s === p.target ? "selected" : ""} ${isUsedElsewhere ? "disabled" : ""}>
+                    ${s}${isUsedElsewhere ? " (已選)" : ""}
+                  </option>`;
+                })
+                .join("");
+
             return `
-              <button onclick="switchActiveStep('partner', ${idx})"
-                class="rounded-xl p-2.5 border-2 text-left transition-all flex flex-col justify-between ${borderClass}">
-                <div class="flex items-center justify-between w-full mb-1">
+              <div onclick="switchActiveStep('partner', ${idx})"
+                class="cursor-pointer rounded-xl p-2.5 border-2 text-left transition-all flex flex-col justify-between ${borderClass}">
+                <div class="flex items-center justify-between w-full mb-1.5">
                   <span class="text-xs font-bold ${isActive ? "text-[#E07A5F]" : "text-[#6B7280]"}">夥伴 ${idx + 1}</span>
                   <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
                     status.isComplete ? "bg-[#81B29A]/25 text-[#2F5E48]" : "bg-[#F3EFEA] text-[#8C857B]"
@@ -1918,10 +2087,20 @@
                     ${status.isComplete ? "✔ 完成" : `${status.answeredCount}/18`}
                   </span>
                 </div>
-                <div class="text-xs font-bold text-[#2D3142] truncate">
-                  ${p.target || "尚未選擇"}
+                <div class="relative w-full" onclick="event.stopPropagation()">
+                  <select
+                    aria-label="選擇夥伴 ${idx + 1}"
+                    onchange="handleInlinePartnerSelect(${idx}, this.value)"
+                    class="w-full appearance-none rounded-lg border ${
+                      isActive ? "border-[#E07A5F]/50 bg-[#FFFDFB]" : "border-[#E2DDD4] bg-[#FAF8F5]"
+                    } pl-2.5 pr-7 py-1.5 text-xs sm:text-xs font-bold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F] cursor-pointer truncate">
+                    ${optionsHtml}
+                  </select>
+                  <span class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] text-[#6B7280]">
+                    ▼
+                  </span>
                 </div>
-              </button>
+              </div>
             `;
           })
           .join("");
@@ -2038,7 +2217,6 @@
       highlightInput.value = activeDataObj.highlight || "";
       reminderInput.value = activeDataObj.reminder || "";
 
-      // 手機版與桌機版自適應選項卡片：手機端採橫向單手好按列，桌機端維持五欄並排
       const dimContainer = document.getElementById("dimensions-container");
       dimContainer.innerHTML = DIMENSIONS_DATA.map((dim) => {
         const questionsHtml = dim.questions
@@ -2996,7 +3174,7 @@
     }
 
     function copyRoomInviteText() {
-      const code = document.getElementById("room-code-input")?.value.trim() || "205-1151";
+      const code = document.getElementById("room-code-input")?.value.trim() || "201-1151";
       const { className } = getClassMeta();
       const text = `【${className} 期末同儕暖心互評】請打開互評網頁，確認上方班級連線代碼為：${code}，選擇自己的座號姓名後完成第一步自評與第二步夥伴互評！`;
       const tempInput = document.createElement("textarea");
@@ -3031,12 +3209,12 @@
     }
 
     // =========================================================================
-    // Firebase 雲端即時資料庫模組（已內建您的 student-e0fdc 專屬金鑰）
+    // Firebase 雲端即時資料庫模組
     // =========================================================================
     window.cloudState = {
       isReady: false,
       isConnected: false,
-      roomCode: "205-1151",
+      roomCode: "201-1151",
       db: null,
       auth: null,
       appId: "student-e0fdc",
