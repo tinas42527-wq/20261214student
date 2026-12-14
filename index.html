@@ -2,8 +2,8 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>高中生期末同儕暖心互評與自我檢核系統｜雲端連線與整批A4輸出版</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>高中生期末同儕暖心互評與自我檢核系統｜手機優化與雲端連線版</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
@@ -15,6 +15,7 @@
       font-family: 'Noto Sans TC', 'Inter', sans-serif;
       background-color: #FAF8F5;
       color: #2D3142;
+      -webkit-tap-highlight-color: transparent;
     }
 
     /* 暖心筆記紙質感微紋理 */
@@ -24,20 +25,45 @@
       background-size: 20px 20px;
     }
 
+    /* 手機版防止 iOS Safari 點擊輸入框時自動放大畫面 */
+    @media screen and (max-width: 640px) {
+      input[type="text"],
+      input[type="password"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    /* 隱藏橫向捲軸但保留滑動功能 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
     /* 量表選項卡片動態效果 */
     .scale-option {
-      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+      touch-action: manipulation;
     }
-    .scale-option:hover {
-      transform: translateY(-2px);
-      border-color: #E07A5F;
-      background-color: #FFF9F5;
+    .scale-option:active {
+      transform: scale(0.985);
+    }
+    @media (hover: hover) {
+      .scale-option:hover {
+        transform: translateY(-2px);
+        border-color: #E07A5F;
+        background-color: #FFF9F5;
+      }
     }
     .scale-option.selected {
       background-color: #E07A5F;
       border-color: #D06549;
       color: #FFFFFF;
-      box-shadow: 0 4px 12px rgba(224, 122, 95, 0.28);
+      box-shadow: 0 3px 10px rgba(224, 122, 95, 0.28);
     }
     .scale-option.selected .scale-desc {
       color: #FFF4EE;
@@ -47,7 +73,7 @@
     .self-mode .scale-option.selected {
       background-color: #D97706;
       border-color: #B45309;
-      box-shadow: 0 4px 12px rgba(217, 119, 6, 0.28);
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28);
     }
 
     /* =========================================================================
@@ -72,7 +98,7 @@
         display: none !important;
       }
 
-      /* 單張列印模式：自動緊湊化並強制左右雙欄，確保完整塞入 1 張直式 A4 */
+      /* 單張列印模式 */
       body:not(.batch-printing) #batch-print-container {
         display: none !important;
       }
@@ -102,7 +128,6 @@
         break-inside: avoid !important;
       }
 
-      /* 單張列印內部緊湊微調 */
       body:not(.batch-printing) .print-card-header {
         flex-direction: row !important;
         align-items: flex-end !important;
@@ -216,51 +241,59 @@
     }
   </style>
 </head>
-<body class="paper-bg min-h-screen flex flex-col">
+<body class="paper-bg min-h-screen flex flex-col pb-24 sm:pb-0">
 
   <!-- =========================================================================
        全班即時雲端連線與導師權限控制列 (No-Print)
   ========================================================================= -->
   <div class="no-print bg-[#232736] text-white border-b border-slate-700">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
       <!-- 左側：雲端連線狀態與班級代碼 -->
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-600">
           <span id="cloud-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-          <span id="cloud-status-text" class="text-slate-200 font-medium">正在連線至雲端資料庫...</span>
+          <span id="cloud-status-text" class="text-slate-200 font-medium">正在連線至雲端...</span>
         </span>
 
-        <div class="flex items-center gap-1.5 bg-slate-800/90 px-2.5 py-1 rounded-xl border border-slate-600">
-          <span class="text-slate-400">班級連線代碼：</span>
+        <div class="flex items-center gap-1 bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-600">
+          <span class="text-slate-400 hidden xs:inline">代碼：</span>
           <input id="room-code-input" type="text" value="205-1151" maxlength="16"
-                 class="w-24 bg-slate-900 text-amber-300 font-mono font-bold px-2 py-0.5 rounded border border-slate-600 focus:outline-none focus:border-amber-400 text-center" />
-          <button onclick="switchClassRoom()" class="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold transition">
-            切換/連線
+                 class="w-20 sm:w-24 bg-slate-900 text-amber-300 font-mono font-bold px-1.5 py-0.5 rounded border border-slate-600 focus:outline-none focus:border-amber-400 text-center text-xs sm:text-sm" />
+          <button onclick="switchClassRoom()" class="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold transition text-xs">
+            連線
           </button>
-          <button onclick="copyRoomInviteText()" title="複製班級代碼給學生" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-            📋 複製代碼
+          <button onclick="copyRoomInviteText()" title="複製班級代碼給學生" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 transition text-xs">
+            📋
           </button>
         </div>
       </div>
 
-      <!-- 右側：導師專屬權限按鈕與進度追蹤（受密碼保護） -->
-      <div class="flex flex-wrap items-center gap-2.5">
-        <div class="flex items-center gap-2 bg-slate-800/90 px-3 py-1 rounded-xl border border-slate-600">
-          <span class="text-slate-300">📊 全班繳交進度：</span>
+      <!-- 右側：導師專屬權限按鈕與進度追蹤 -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+        <div class="flex items-center gap-1.5 bg-slate-800/90 px-2.5 py-1 rounded-xl border border-slate-600">
+          <span class="text-slate-300">📊 進度：</span>
           <span id="live-submission-counter" class="font-bold text-emerald-400">0 / 6 人已送出</span>
         </div>
 
-        <!-- 導師解鎖狀態切換按鈕 -->
-        <button id="teacher-auth-btn" onclick="handleTeacherAuthButtonClick()"
-          class="px-3 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-semibold transition flex items-center gap-1.5">
-          <span>🔒</span> <span>導師專區</span>
-        </button>
+        <div class="flex items-center gap-1.5">
+          <!-- 導師解鎖狀態切換按鈕 -->
+          <button id="teacher-auth-btn" onclick="handleTeacherAuthButtonClick()"
+            class="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-semibold transition flex items-center gap-1">
+            <span>🔒</span> <span>導師專區</span>
+          </button>
 
-        <!-- 僅導師解鎖後顯示：已交/未交名單 -->
-        <button id="btn-open-status-modal" onclick="requireTeacherAuth(() => toggleSubmissionStatusModal(true))"
-          class="hidden px-3 py-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold transition shadow-sm">
-          查看已交/未交名單 →
-        </button>
+          <!-- 僅導師解鎖後顯示：已交/未交名單 -->
+          <button id="btn-open-status-modal" onclick="requireTeacherAuth(() => toggleSubmissionStatusModal(true))"
+            class="hidden px-2.5 py-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold transition shadow-sm">
+            名單進度
+          </button>
+
+          <!-- 僅導師解鎖後顯示：清空評語/資料 -->
+          <button id="btn-open-clear-modal" onclick="requireTeacherAuth(() => toggleClearDataModal(true))"
+            class="hidden px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold transition shadow-sm">
+            🗑️ 清空評語
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -268,32 +301,32 @@
   <!-- =========================================================================
        頂部導覽列 (No-Print)
   ========================================================================= -->
-  <header class="no-print sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E5DFD5] shadow-sm">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+  <header class="no-print sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E5DFD5] shadow-xs">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2.5">
       <!-- 品牌標題 -->
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-[#E07A5F] text-white flex items-center justify-center text-xl shadow-sm">
+      <div class="flex items-center gap-2.5 w-full sm:w-auto">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#E07A5F] text-white flex items-center justify-center text-lg sm:text-xl shadow-xs shrink-0">
           🌱
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-bold text-[#2D3142] tracking-tight">期末自我檢核與同儕暖心互評系統</h1>
-            <span class="hidden md:inline-block px-2 py-0.5 text-xs font-medium rounded-full bg-[#3D5A80]/10 text-[#3D5A80]">
+            <h1 class="text-base sm:text-xl font-bold text-[#2D3142] tracking-tight truncate">期末自我檢核與同儕暖心互評系統</h1>
+            <span class="hidden md:inline-block px-2 py-0.5 text-xs font-medium rounded-full bg-[#3D5A80]/10 text-[#3D5A80] shrink-0">
               匿名彙整保護版
             </span>
           </div>
-          <p class="text-xs text-[#6B7280]">第一步看見自己的成長，第二步發現夥伴的閃光點</p>
+          <p class="text-[11px] sm:text-xs text-[#6B7280] truncate">第一步看見自己的成長，第二步發現夥伴的閃光點</p>
         </div>
       </div>
 
-      <!-- 雙模式切換器 (學生填寫端 vs. 導師專屬能量卡總覽) -->
+      <!-- 雙模式切換器 -->
       <div class="flex bg-[#EFECE6] p-1 rounded-2xl border border-[#E2DDD4] w-full sm:w-auto">
         <button id="nav-tab-form" onclick="switchMainView('form')"
-          class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-[#2D3142] shadow-sm">
+          class="flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-[#2D3142] shadow-xs">
           ✍️ 學生端｜自評與互評
         </button>
         <button id="nav-tab-report" onclick="requireTeacherAuth(() => switchMainView('report'))"
-          class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all text-[#6B7280] hover:text-[#2D3142] flex items-center justify-center gap-1.5">
+          class="flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-[#6B7280] hover:text-[#2D3142] flex items-center justify-center gap-1.5">
           <span id="report-tab-lock-icon">🔒</span>
           <span>導師專區｜能量卡總覽</span>
         </button>
@@ -302,69 +335,73 @@
   </header>
 
   <!-- =========================================================================
-       主視圖一：學生端填寫介面 (第一步：自評 -> 第二步：夥伴互評)
+       主視圖一：學生端填寫介面 (手機單手好點選優化版)
   ========================================================================= -->
-  <main id="view-form" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <main id="view-form" class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8">
 
     <!-- 班級與填寫人基本資料設定區 -->
-    <section class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-[#EAE4DA] mb-6">
-      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <section class="bg-white rounded-3xl p-4 sm:p-6 shadow-xs border border-[#EAE4DA] mb-4 sm:mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <!-- 填寫人下拉選單 (手機端放最上面最順手) -->
+          <div class="order-1 sm:order-3">
+            <div class="flex items-center justify-between mb-1">
+              <label for="evaluator-select" class="block text-sm font-bold text-[#2D3142]">
+                🙋‍♂️ 我是誰（請先選座號姓名）
+              </label>
+              <button onclick="requireTeacherAuth(() => toggleRosterModal(true))" class="text-xs font-semibold text-[#3D5A80] hover:text-[#2B4362] underline">
+                🔒 管理名單
+              </button>
+            </div>
+            <select id="evaluator-select" onchange="handleEvaluatorChange()"
+              class="w-full rounded-2xl border-2 border-[#E07A5F]/50 bg-[#FFFDFB] px-3.5 py-2.5 sm:py-3 text-base sm:text-sm font-bold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]">
+            </select>
+          </div>
+
           <!-- 班級名稱輸入 -->
-          <div>
-            <label for="class-name-input" class="block text-sm font-bold text-[#2D3142] mb-1.5">
+          <div class="order-2 sm:order-1">
+            <label for="class-name-input" class="block text-xs sm:text-sm font-bold text-[#2D3142] mb-1">
               🏫 班級名稱
             </label>
             <input id="class-name-input" type="text" value="高二5班" placeholder="例如：高一3班、205班"
               oninput="handleClassInfoChange()"
-              class="w-full rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-4 py-3 text-sm font-semibold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]" />
+              class="w-full rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-3.5 py-2 sm:py-3 text-sm font-semibold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]" />
           </div>
 
           <!-- 學期別輸入 -->
-          <div>
-            <label for="semester-input" class="block text-sm font-bold text-[#2D3142] mb-1.5">
+          <div class="order-3 sm:order-2">
+            <label for="semester-input" class="block text-xs sm:text-sm font-bold text-[#2D3142] mb-1">
               📅 學期別
             </label>
             <input id="semester-input" type="text" value="115學年度 第1學期" placeholder="例如：115學年度 第1學期"
               oninput="handleClassInfoChange()"
-              class="w-full rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-4 py-3 text-sm font-semibold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]" />
-          </div>
-
-          <!-- 填寫人下拉選單 -->
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="evaluator-select" class="block text-sm font-bold text-[#2D3142]">
-                🙋‍♂️ 我是誰（填寫人）
-              </label>
-              <button onclick="requireTeacherAuth(() => toggleRosterModal(true))" class="text-xs font-semibold text-[#3D5A80] hover:text-[#2B4362] underline">
-                🔒 導師管理名單
-              </button>
-            </div>
-            <select id="evaluator-select" onchange="handleEvaluatorChange()"
-              class="w-full rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-4 py-3 text-sm font-semibold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]">
-            </select>
+              class="w-full rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-3.5 py-2 sm:py-3 text-sm font-semibold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]" />
           </div>
         </div>
 
         <!-- 導師專屬操作按鈕（未解鎖時隱藏） -->
-        <div id="teacher-form-tools" class="hidden flex-wrap items-center gap-2 shrink-0">
+        <div id="teacher-form-tools" class="hidden flex-wrap items-center gap-2 shrink-0 pt-1">
           <button onclick="toggleRosterModal(true)"
-            class="px-3.5 py-2.5 rounded-2xl bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#2D3142] border border-[#D6CFC2] text-xs font-semibold transition flex items-center gap-1.5">
-            <span>📋</span> 編輯學生名單 (<span id="roster-count-badge">6</span>人)
+            class="px-3 py-2 rounded-2xl bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#2D3142] border border-[#D6CFC2] text-xs font-semibold transition flex items-center gap-1.5">
+            <span>📋</span> 編輯名單 (<span id="roster-count-badge">6</span>人)
           </button>
           <button onclick="fillAllDemoData()"
-            class="px-3.5 py-2.5 rounded-2xl bg-[#3D5A80]/10 hover:bg-[#3D5A80]/20 text-[#3D5A80] text-xs font-semibold transition flex items-center gap-1.5">
-            <span>✨</span> 導師測試：一鍵填入示範資料
+            class="px-3 py-2 rounded-2xl bg-[#3D5A80]/10 hover:bg-[#3D5A80]/20 text-[#3D5A80] text-xs font-semibold transition flex items-center gap-1.5">
+            <span>✨</span> 一鍵填入示範
+          </button>
+          <button onclick="toggleClearDataModal(true)"
+            class="px-3 py-2 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition flex items-center gap-1.5">
+            <span>🗑️</span> 清空評語/紀錄
           </button>
         </div>
       </div>
 
       <!-- 雙階段步驟導航列：第一步(自評) + 第二步(夥伴互評，人數可調) -->
-      <div class="mt-6 pt-5 border-t border-[#F0EBE1] space-y-4">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div class="mt-4 sm:mt-6 pt-4 sm:pt-5 border-t border-[#F0EBE1] space-y-3">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-stretch">
 
           <!-- 第一步：自我檢核（必填） -->
-          <div class="lg:col-span-4 flex flex-col justify-between bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200/80">
+          <div class="lg:col-span-4 flex flex-col justify-between bg-amber-50/70 rounded-2xl p-3 border border-amber-200/80">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2.5 py-0.5 rounded-full">
                 第一步｜必做自評
@@ -372,7 +409,7 @@
               <span class="text-[11px] text-amber-700 font-medium">先看見自己的努力</span>
             </div>
             <button id="step-self-btn" onclick="switchActiveStep('self', 0)"
-              class="w-full rounded-xl p-3 border-2 text-left transition-all flex items-center justify-between bg-white border-amber-500 shadow-sm">
+              class="w-full rounded-xl p-2.5 sm:p-3 border-2 text-left transition-all flex items-center justify-between bg-white border-amber-500 shadow-xs">
               <div class="flex items-center gap-2.5 min-w-0">
                 <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center text-sm shrink-0">🪞</span>
                 <div class="min-w-0">
@@ -385,32 +422,32 @@
           </div>
 
           <!-- 第二步：評量夥伴（人數可自由調整，最少 1 位） -->
-          <div class="lg:col-span-8 flex flex-col justify-between bg-[#FAF8F5] rounded-2xl p-3.5 border border-[#E5DFD5]">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="lg:col-span-8 flex flex-col justify-between bg-[#FAF8F5] rounded-2xl p-3 border border-[#E5DFD5]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold uppercase tracking-wider text-[#3D5A80] bg-[#3D5A80]/10 px-2.5 py-0.5 rounded-full">
                   第二步｜夥伴互評
                 </span>
-                <span class="text-xs text-[#6B7280]">點選分頁切換夥伴（最少 1 位）</span>
+                <span class="text-xs text-[#6B7280] hidden sm:inline">點選分頁切換夥伴</span>
               </div>
 
               <!-- 夥伴人數動態增減控制列 -->
               <div class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-[#D6CFC2]">
-                <span class="text-xs font-semibold text-[#4B5563]">評量夥伴人數：</span>
+                <span class="text-xs font-semibold text-[#4B5563]">夥伴人數：</span>
                 <button onclick="changePartnerCount(-1)" id="btn-dec-partner"
-                  class="w-6 h-6 rounded-lg bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#2D3142] font-bold text-sm flex items-center justify-center border border-[#D6CFC2] disabled:opacity-40">
+                  class="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#2D3142] font-bold text-sm flex items-center justify-center border border-[#D6CFC2] disabled:opacity-40">
                   −
                 </button>
                 <span id="partner-count-display" class="w-6 text-center text-sm font-bold text-[#E07A5F]">3</span>
                 <button onclick="changePartnerCount(1)" id="btn-inc-partner"
-                  class="w-6 h-6 rounded-lg bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#2D3142] font-bold text-sm flex items-center justify-center border border-[#D6CFC2] disabled:opacity-40">
+                  class="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#2D3142] font-bold text-sm flex items-center justify-center border border-[#D6CFC2] disabled:opacity-40">
                   +
                 </button>
-                <span class="text-[11px] text-[#8C857B] ml-0.5">位</span>
+                <span class="text-[11px] text-[#8C857B]">位</span>
               </div>
             </div>
 
-            <!-- 動態生成的夥伴分頁標籤列 -->
+            <!-- 動態生成的夥伴分頁標籤列 (手機端支援雙欄好點選) -->
             <div id="partner-tabs-container" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
             </div>
           </div>
@@ -420,14 +457,14 @@
     </section>
 
     <!-- 當前評量步驟專屬卡片 -->
-    <section id="evaluation-card" class="bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-[#EAE4DA]">
+    <section id="evaluation-card" class="bg-white rounded-3xl p-4 sm:p-8 shadow-xs border border-[#EAE4DA]">
       <!-- 步驟橫幅與對象設定 -->
-      <div id="step-header-box" class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 mb-6 border-b border-[#F0EBE1]">
+      <div id="step-header-box" class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 mb-4 sm:mb-6 border-b border-[#F0EBE1]">
         <div>
-          <span id="current-step-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 mb-2">
+          <span id="current-step-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 mb-1.5">
             第一步｜自我檢核（自評）
           </span>
-          <h2 id="current-step-title" class="text-xl font-bold text-[#2D3142]">
+          <h2 id="current-step-title" class="text-lg sm:text-xl font-bold text-[#2D3142]">
             回顧這學期的自己：你最欣賞自己的哪些表現？
           </h2>
           <p id="current-step-subtitle" class="text-xs text-[#6B7280] mt-1">
@@ -435,44 +472,44 @@
           </p>
         </div>
 
-        <!-- 被評量對象選擇器 (自評時鎖定本人，夥伴模式可選同學) -->
+        <!-- 被評量對象選擇器 -->
         <div class="w-full md:w-72">
           <label id="target-select-label" for="target-student-select" class="block text-xs font-bold text-[#6B7280] mb-1">
             目前檢核對象（本人）
           </label>
           <select id="target-student-select" onchange="handleTargetStudentChange()"
-            class="w-full rounded-2xl border-2 border-amber-400 bg-amber-50/40 px-4 py-2.5 text-sm font-bold text-[#2D3142] focus:outline-none">
+            class="w-full rounded-2xl border-2 border-amber-400 bg-amber-50/40 px-3.5 py-2.5 text-base sm:text-sm font-bold text-[#2D3142] focus:outline-none">
           </select>
         </div>
       </div>
 
       <!-- 六大面向 18 題行為指標量表容器 -->
-      <div id="dimensions-container" class="space-y-8"></div>
+      <div id="dimensions-container" class="space-y-6 sm:space-y-8"></div>
 
       <!-- 質性回饋區（自由選填） -->
-      <div class="mt-10 pt-8 border-t-2 border-dashed border-[#E5DFD5]">
+      <div class="mt-8 sm:mt-10 pt-6 sm:pt-8 border-t-2 border-dashed border-[#E5DFD5]">
         <div class="flex items-center gap-2 mb-4">
-          <span id="qualitative-icon" class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base">🪞</span>
+          <span id="qualitative-icon" class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base shrink-0">🪞</span>
           <div>
             <div class="flex items-center gap-2">
               <h3 id="qualitative-section-title" class="text-base font-bold text-[#2D3142]">看見自己的閃光點 × 給下學期的自我約定</h3>
-              <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-500">自由選填</span>
+              <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-500 shrink-0">自由選填</span>
             </div>
             <p id="qualitative-section-desc" class="text-xs text-[#6B7280]">若有想寫給自己或夥伴的話，歡迎自由填寫（留白亦可直接送出）</p>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <!-- 第 19 題：閃光點肯定（選填） -->
           <div class="bg-[#FAF8F5] rounded-2xl p-4 sm:p-5 border border-[#E5DFD5]">
             <label for="input-highlight" class="block text-sm font-bold text-[#2D3142] mb-1">
               <span id="q19-label">19.【這學期我最欣賞自己的表現】</span>
               <span class="text-xs font-normal text-[#8C857B] ml-1">(選填)</span>
             </label>
-            <p id="q19-hint" class="text-xs text-[#6B7280] mb-3">回想這學期的日常，哪一件事或哪個特質讓你覺得自己做得很棒？</p>
+            <p id="q19-hint" class="text-xs text-[#6B7280] mb-2.5">回想這學期的日常，哪一件事或哪個特質讓你覺得自己做得很棒？</p>
             <textarea id="input-highlight" rows="3" oninput="handleQualitativeInput('highlight', this.value)"
               placeholder="自由選填，例如：這學期面對段考壓力時，我沒有把情緒發在家人或同學身上，也準時完成了每次分組負責的簡報！"
-              class="w-full rounded-xl border border-[#D6CFC2] bg-white p-3 text-sm text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]"></textarea>
+              class="w-full rounded-xl border border-[#D6CFC2] bg-white p-3 text-base sm:text-sm text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#E07A5F]"></textarea>
           </div>
 
           <!-- 第 20 題：溫柔提醒與祝福（選填） -->
@@ -488,99 +525,124 @@
 
             <textarea id="input-reminder" rows="3" oninput="handleQualitativeInput('reminder', this.value)"
               placeholder="自由選填，請寫下你的自我期許或給夥伴的祝福..."
-              class="w-full rounded-xl border border-[#D6CFC2] bg-white p-3 text-sm text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#3D5A80]"></textarea>
+              class="w-full rounded-xl border border-[#D6CFC2] bg-white p-3 text-base sm:text-sm text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#3D5A80]"></textarea>
           </div>
         </div>
       </div>
 
-      <!-- 底部導航與總送出按鈕 -->
-      <div class="mt-8 pt-6 border-t border-[#F0EBE1] flex flex-col sm:flex-row items-center justify-between gap-4">
+      <!-- 桌機版底部導航與總送出按鈕 -->
+      <div class="hidden sm:flex mt-8 pt-6 border-t border-[#F0EBE1] items-center justify-between gap-4">
         <div id="form-status-hint" class="text-xs text-[#6B7280] flex items-center gap-2">
           <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
           <span>完成「第一步自評」與「第二步所有夥伴」18 題行為指標後即可送出（系統採匿名保護）。</span>
         </div>
 
-        <div class="flex items-center gap-3 w-full sm:w-auto">
+        <div class="flex items-center gap-3">
           <button id="btn-next-step" onclick="goToNextStep()"
-            class="flex-1 sm:flex-initial px-5 py-3 rounded-2xl bg-[#3D5A80] hover:bg-[#2F4869] text-white text-sm font-semibold transition">
+            class="px-5 py-3 rounded-2xl bg-[#3D5A80] hover:bg-[#2F4869] text-white text-sm font-semibold transition">
             下一步：評量第 1 位夥伴 →
           </button>
           <button id="btn-submit-all" onclick="submitAllEvaluations()"
-            class="flex-1 sm:flex-initial px-6 py-3 rounded-2xl bg-[#E07A5F] hover:bg-[#D06549] text-white text-sm font-bold shadow-md shadow-[#E07A5F]/25 transition">
+            class="px-6 py-3 rounded-2xl bg-[#E07A5F] hover:bg-[#D06549] text-white text-sm font-bold shadow-md shadow-[#E07A5F]/25 transition">
             匿名送出全部回饋 ✨
           </button>
         </div>
       </div>
     </section>
+
+    <!-- 手機版專屬固定底部懸浮操作列 (Thumb-Friendly Floating Bar) -->
+    <div id="mobile-sticky-footer" class="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5DFD5] px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="text-[11px] font-bold text-[#2D3142] truncate" id="mobile-progress-label">自評 0/18 ｜ 夥伴完成 0/3</div>
+          <div class="w-full h-1.5 bg-[#EFECE6] rounded-full overflow-hidden mt-1">
+            <div id="mobile-progress-bar" class="h-full bg-[#E07A5F] transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="mobile-btn-next" onclick="goToNextStep()"
+            class="px-3 py-2.5 rounded-xl bg-[#3D5A80] active:bg-[#2F4869] text-white text-xs font-bold transition">
+            下一位 →
+          </button>
+          <button id="mobile-btn-submit" onclick="submitAllEvaluations()"
+            class="px-3.5 py-2.5 rounded-xl bg-[#E07A5F] active:bg-[#D06549] text-white text-xs font-bold shadow-xs transition">
+            送出 ✨
+          </button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <!-- =========================================================================
-       主視圖二：個人成長能量卡預覽與列印介面（受導師密碼保護，支持單張或全班整批輸出）
+       主視圖二：個人成長能量卡預覽與列印介面（受導師密碼保護）
   ========================================================================= -->
-  <main id="view-report" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <main id="view-report" class="hidden flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8">
 
     <!-- 導師保護橫幅提示 -->
-    <div class="no-print mb-4 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+    <div class="no-print mb-4 rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
       <div class="flex items-center gap-2">
         <span class="text-base">🛡️</span>
-        <span><strong>導師專屬檢視模式：</strong>此頁面僅限老師查閱與列印能量卡（每份皆自動排版為 <strong>1 張完整直式 A4 紙</strong>，列印時建議取消勾選瀏覽器的「頁首與頁尾」）。</span>
+        <span><strong>導師專屬檢視模式：</strong>此頁面僅限老師查閱與列印能量卡（每份皆自動排版為 <strong>1 張完整直式 A4 紙</strong>）。離開座位前請記得點擊「立即鎖定」。</span>
       </div>
-      <div class="flex items-center gap-2">
-        <button onclick="openChangePinModal()" class="px-3 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold transition">
-          🔑 修改導師密碼
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="toggleClearDataModal(true)" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition">
+          🗑️ 清空評語/紀錄
         </button>
-        <button onclick="lockTeacherMode()" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition">
-          🔒 立即鎖定並返回學生端
+        <button onclick="openChangePinModal()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold transition">
+          🔑 修改密碼
+        </button>
+        <button onclick="lockTeacherMode()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition">
+          🔒 立即鎖定
         </button>
       </div>
     </div>
 
     <!-- 報告控制列 (No-Print) -->
-    <div class="no-print bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-[#EAE4DA] mb-6 flex flex-col lg:flex-row items-center justify-between gap-4">
-      <div class="flex items-center gap-3 w-full lg:w-auto">
-        <label for="report-student-select" class="text-sm font-bold text-[#2D3142] whitespace-nowrap">
+    <div class="no-print bg-white rounded-3xl p-4 sm:p-5 shadow-xs border border-[#EAE4DA] mb-5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 w-full lg:w-auto">
+        <label for="report-student-select" class="text-xs sm:text-sm font-bold text-[#2D3142] whitespace-nowrap">
           🔍 選擇檢視學生：
         </label>
         <select id="report-student-select" onchange="renderEnergyCard(this.value)"
-          class="flex-1 sm:w-56 rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-4 py-2.5 text-sm font-bold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#3D5A80]">
+          class="flex-1 sm:w-56 rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-3.5 py-2 text-sm font-bold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-[#3D5A80]">
         </select>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-end">
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
         <button onclick="switchMainView('form')"
-          class="px-3.5 py-2.5 rounded-2xl border border-[#D6CFC2] text-xs sm:text-sm font-semibold text-[#4B5563] hover:bg-[#FAF8F5] transition">
-          ← 返回填寫頁面
+          class="px-3 py-2 rounded-2xl border border-[#D6CFC2] text-xs font-semibold text-[#4B5563] hover:bg-[#FAF8F5] transition">
+          ← 返回填寫
         </button>
         <button onclick="printSingleStudentA4()"
-          class="px-4 py-2.5 rounded-2xl bg-[#3D5A80] hover:bg-[#2F4869] text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
-          <span>🖨️</span> 單張輸出 PDF（1張直式A4）
+          class="px-3.5 py-2 rounded-2xl bg-[#3D5A80] hover:bg-[#2F4869] text-white text-xs font-bold shadow-xs transition flex items-center gap-1">
+          <span>🖨️</span> 單張 PDF (1張A4)
         </button>
         <button onclick="printEntireClassBatchA4()"
-          class="px-4 py-2.5 rounded-2xl bg-[#E07A5F] hover:bg-[#D06549] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#E07A5F]/25 transition flex items-center gap-1.5">
-          <span>📚</span> 整批輸出全班 PDF（每人1張直式A4）
+          class="px-3.5 py-2 rounded-2xl bg-[#E07A5F] hover:bg-[#D06549] text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+          <span>📚</span> 整批全班 PDF (每人1張A4)
         </button>
       </div>
     </div>
 
     <!-- A4 單張個人成長能量卡主體 -->
-    <article class="print-card bg-white rounded-3xl p-6 sm:p-10 shadow-md border border-[#E5DFD5] relative overflow-hidden">
+    <article class="print-card bg-white rounded-3xl p-5 sm:p-10 shadow-md border border-[#E5DFD5] relative overflow-hidden">
       <!-- 卡片頂部裝飾色帶 -->
       <div class="absolute top-0 left-0 right-0 h-2.5 bg-gradient-to-r from-[#E07A5F] via-[#F2CC8F] to-[#81B29A]"></div>
 
       <!-- 上半部主內容包裝 -->
       <div>
         <!-- 卡片抬頭 -->
-        <div class="print-card-header flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#EFECE6]">
+        <div class="print-card-header flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-5 border-b border-[#EFECE6]">
           <div>
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF8F5] border border-[#E5DFD5] text-xs font-semibold text-[#6B7280] mb-2">
               <span id="card-class-semester-badge">高二5班 ｜ 115學年度 第1學期</span>
             </div>
-            <h2 class="text-2xl sm:text-3xl font-bold text-[#2D3142] tracking-tight">
+            <h2 class="text-xl sm:text-3xl font-bold text-[#2D3142] tracking-tight">
               ✨ <span id="card-student-name">01 陳宇軒</span> 的個人成長能量卡
             </h2>
           </div>
           <div class="text-left sm:text-right">
-            <div id="card-review-count" class="inline-block px-3.5 py-1.5 rounded-2xl bg-[#81B29A]/15 text-[#3B6E57] text-xs font-bold">
+            <div id="card-review-count" class="inline-block px-3 py-1.5 rounded-2xl bg-[#81B29A]/15 text-[#3B6E57] text-xs font-bold">
               已彙整 3 位同儕觀察 ＋ 自我檢核對照
             </div>
             <p class="text-[11px] text-[#8C857B] mt-1">同儕回饋採匿名彙整・結合自評雙軌對照</p>
@@ -588,11 +650,10 @@
         </div>
 
         <!-- 第一區：六角雙軌雷達圖 + 六大面向光譜明細 -->
-        <div class="print-top-grid mt-7 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="print-top-grid mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
           <!-- 左側：動態 SVG 六角雙軌雷達圖 -->
-          <div class="print-radar-box lg:col-span-5 flex flex-col items-center justify-center bg-[#FAF8F5] rounded-3xl p-5 border border-[#EFECE6]">
+          <div class="print-radar-box lg:col-span-5 flex flex-col items-center justify-center bg-[#FAF8F5] rounded-3xl p-4 sm:p-5 border border-[#EFECE6]">
             <h3 class="text-sm font-bold text-[#2D3142] mb-1">六大成長能量光譜（雙軌對照）</h3>
-            <!-- 圖例說明 -->
             <div class="flex items-center gap-4 text-[11px] font-semibold mb-2">
               <span class="flex items-center gap-1.5 text-[#3D5A80]">
                 <span class="w-3 h-0.5 bg-[#3D5A80] inline-block"></span> 同儕視角平均
@@ -601,7 +662,7 @@
                 <span class="w-3 h-0.5 border-t-2 border-dashed border-amber-500 inline-block"></span> 自我檢核(自評)
               </span>
             </div>
-            <div id="radar-chart-wrapper" class="w-full max-w-[300px] aspect-square flex items-center justify-center"></div>
+            <div id="radar-chart-wrapper" class="w-full max-w-[280px] aspect-square flex items-center justify-center"></div>
             <p class="no-print text-[11px] text-[#8C857B] text-center mt-1">
               虛線為自己給自己的評價，實線為夥伴眼中的你
             </p>
@@ -610,13 +671,13 @@
           <!-- 右側：六大面向量化與兩大超能力亮點 -->
           <div class="print-dims-col lg:col-span-7 space-y-4">
             <div class="flex items-center justify-between">
-              <h3 class="text-base font-bold text-[#2D3142]">一、六大品格與學習能力指標（滿分 5.0）</h3>
+              <h3 class="text-sm sm:text-base font-bold text-[#2D3142]">一、六大品格與學習能力指標（滿分 5.0）</h3>
             </div>
 
-            <div id="card-dimensions-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            <div id="card-dimensions-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3"></div>
 
             <!-- 兩大耀眼超能力橫幅 -->
-            <div class="print-superpower-box mt-4 rounded-2xl bg-gradient-to-r from-[#FFF6EE] to-[#FFFBEB] border border-[#F5D0B5] p-4 flex items-start gap-3">
+            <div class="print-superpower-box mt-4 rounded-2xl bg-gradient-to-r from-[#FFF6EE] to-[#FFFBEB] border border-[#F5D0B5] p-3.5 sm:p-4 flex items-start gap-3">
               <span class="text-2xl">🏆</span>
               <div>
                 <div id="card-superpower-heading" class="text-xs font-bold text-[#C85A3B] uppercase tracking-wider">本學期最耀眼的兩大超能力</div>
@@ -628,10 +689,10 @@
           </div>
         </div>
 
-        <!-- 第二區：質性溫暖回饋（同學眼中的你 + 給下學期的溫柔提醒） -->
-        <div class="print-bottom-grid mt-8 pt-7 border-t border-[#EFECE6] grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- 第二區：質性溫暖回饋 -->
+        <div class="print-bottom-grid mt-6 sm:mt-8 pt-6 border-t border-[#EFECE6] grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <!-- 同學眼中的你 -->
-          <div class="print-qual-box bg-[#FAF8F5] rounded-2xl p-5 border border-[#EFECE6]">
+          <div class="print-qual-box bg-[#FAF8F5] rounded-2xl p-4 sm:p-5 border border-[#EFECE6]">
             <div class="flex items-center gap-2 mb-3">
               <span class="w-7 h-7 rounded-lg bg-[#E07A5F]/15 text-[#E07A5F] flex items-center justify-center text-sm">💌</span>
               <h3 class="text-sm font-bold text-[#2D3142]">二、同學眼中的你：被記住的溫暖瞬間</h3>
@@ -640,7 +701,7 @@
           </div>
 
           <!-- 給下學期的溫柔提醒 -->
-          <div class="print-qual-box bg-[#FAF8F5] rounded-2xl p-5 border border-[#EFECE6]">
+          <div class="print-qual-box bg-[#FAF8F5] rounded-2xl p-4 sm:p-5 border border-[#EFECE6]">
             <div class="flex items-center gap-2 mb-3">
               <span class="w-7 h-7 rounded-lg bg-[#3D5A80]/15 text-[#3D5A80] flex items-center justify-center text-sm">🧭</span>
               <h3 class="text-sm font-bold text-[#2D3142]">三、給下學期的溫柔提醒與自我期許</h3>
@@ -659,12 +720,90 @@
   </main>
 
   <!-- =========================================================================
-       全班整批直式 A4 輸出專用容器（僅在觸發整批輸出 PDF 時顯示）
+       全班整批直式 A4 輸出專用容器
   ========================================================================= -->
   <div id="batch-print-container" class="hidden"></div>
 
   <!-- =========================================================================
-       導師密碼驗證彈出視窗 (Modal - 不顯示任何預設密碼提示)
+       導師專用：清空評語與紀錄管理視窗 (Modal)
+  ========================================================================= -->
+  <div id="clear-data-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-[#EAE4DA] max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-[#EFECE6]">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg">🗑️</span>
+          <div>
+            <h3 class="text-base font-bold text-[#2D3142]">導師管理：清空評語或作答紀錄</h3>
+            <p class="text-[11px] text-[#6B7280]">操作將同步更新至雲端資料庫（班級代碼：<span id="clear-modal-room-code" class="font-mono font-bold text-[#3D5A80]">205-1151</span>）</p>
+          </div>
+        </div>
+        <button onclick="toggleClearDataModal(false)" class="w-8 h-8 rounded-full bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#6B7280] flex items-center justify-center font-bold">
+          ✕
+        </button>
+      </div>
+
+      <div class="py-4 space-y-4">
+        <!-- 選項一：僅清空全班質性評語文字（保留量表分數） -->
+        <div class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-bold text-amber-950">1. 僅清空全班「質性評語文字」（保留雷達圖分數）</h4>
+              <p class="text-xs text-amber-800 mt-1 leading-relaxed">
+                將所有已送出資料中的第 19 題（閃光點）與第 20 題（溫柔提醒/自我約定）文字清空，<strong>保留 1～5 分六大指標分數</strong>。
+              </p>
+            </div>
+            <button onclick="executeClearQualitativeTextsOnly()"
+              class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-xs">
+              清空文字評語
+            </button>
+          </div>
+        </div>
+
+        <!-- 選項二：清除單一學生的繳交紀錄（讓該生重填） -->
+        <div class="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+          <h4 class="text-sm font-bold text-sky-950">2. 清除「指定單一學生」的作答紀錄</h4>
+          <p class="text-xs text-sky-800 mt-1 mb-2.5">
+            若某位學生填寫錯誤或想重新填寫，可單獨刪除該生的已送出紀錄：
+          </p>
+          <div class="flex gap-2">
+            <select id="clear-single-student-select"
+              class="flex-1 rounded-xl border border-sky-300 bg-white px-3 py-2 text-sm font-bold text-[#2D3142] focus:outline-none">
+            </select>
+            <button onclick="executeClearSingleStudentSubmission()"
+              class="shrink-0 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shadow-xs">
+              清除該生紀錄
+            </button>
+          </div>
+        </div>
+
+        <!-- 選項三：清空全班所有評語與分數（保留 36 人名單） -->
+        <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-bold text-rose-950">3. 清空全班「所有評語與分數」（完全歸零）</h4>
+              <p class="text-xs text-rose-800 mt-1 leading-relaxed">
+                刪除目前班級連線室的所有作答紀錄（進度歸零為 0 人），<strong>會完整保留班級 36 位學生名單</strong>，適合測試完畢準備正式施測前使用。
+              </p>
+            </div>
+            <button onclick="executeClearAllSubmissions()"
+              class="shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs">
+              全部清空歸零
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-[#EFECE6] flex justify-end">
+        <button onclick="toggleClearDataModal(false)"
+          class="px-5 py-2 rounded-2xl bg-[#2D3142] hover:bg-[#1E222E] text-white text-sm font-bold transition">
+          關閉視窗
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       導師密碼驗證彈出視窗 (Modal)
   ========================================================================= -->
   <div id="teacher-pin-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#EAE4DA]">
@@ -686,7 +825,7 @@
           <label for="teacher-pin-input" class="block text-xs font-bold text-[#2D3142] mb-2">
             請輸入導師管理密碼：
           </label>
-          <input id="teacher-pin-input" type="password" maxlength="16" placeholder="••••••••" autocomplete="off"
+          <input id="teacher-pin-input" type="password" inputmode="numeric" maxlength="16" placeholder="••••••••" autocomplete="off"
             onkeydown="if(event.key==='Enter') verifyTeacherPin()"
             class="w-full rounded-2xl border border-[#D6CFC2] bg-[#FAF8F5] px-4 py-3 text-center text-lg font-mono tracking-widest font-bold text-[#2D3142] focus:outline-none focus:ring-2 focus:ring-amber-500" />
           <p id="teacher-pin-error" class="hidden text-xs text-red-600 font-semibold mt-2 text-center">❌ 密碼不正確，請重新輸入。</p>
@@ -707,7 +846,7 @@
   </div>
 
   <!-- =========================================================================
-       導師修改密碼彈出視窗 (Modal - 僅限已解鎖狀態開啟)
+       導師修改密碼彈出視窗 (Modal)
   ========================================================================= -->
   <div id="change-pin-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#EAE4DA]">
@@ -737,15 +876,15 @@
   </div>
 
   <!-- =========================================================================
-       全班即時繳交進度追蹤與篩選視窗 (Modal - 僅導師可開啟，預設隱藏配對明細)
+       全班即時繳交進度追蹤與篩選視窗 (Modal)
   ========================================================================= -->
   <div id="submission-status-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-[#EAE4DA] max-h-[85vh] flex flex-col">
-      <div class="flex items-center justify-between pb-4 border-b border-[#EFECE6]">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-[#EAE4DA] max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-[#EFECE6]">
         <div>
-          <h3 class="text-lg font-bold text-[#2D3142]">📊 全班即時繳交進度追蹤（導師專屬）</h3>
+          <h3 class="text-base sm:text-lg font-bold text-[#2D3142]">📊 全班即時繳交進度追蹤（導師專屬）</h3>
           <p class="text-xs text-[#6B7280] mt-0.5">
-            班級代碼：<span id="modal-room-code-display" class="font-mono font-bold text-[#3D5A80]">205-1151</span>（預設隱藏互評配對對象，避免投影時學生看見）
+            班級代碼：<span id="modal-room-code-display" class="font-mono font-bold text-[#3D5A80]">205-1151</span>
           </p>
         </div>
         <button onclick="toggleSubmissionStatusModal(false)" class="w-8 h-8 rounded-full bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#6B7280] flex items-center justify-center font-bold">
@@ -754,40 +893,40 @@
       </div>
 
       <!-- 一鍵篩選與隱私開關工具列 -->
-      <div class="mt-3.5 pb-3 border-b border-[#F0EBE1] flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 bg-[#FAF8F5] p-1 rounded-xl border border-[#E5DFD5]">
+      <div class="mt-3 pb-3 border-b border-[#F0EBE1] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1 bg-[#FAF8F5] p-1 rounded-xl border border-[#E5DFD5]">
           <button id="filter-btn-all" onclick="setSubmissionFilter('all')"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#2D3142] shadow-xs">
+            class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-[#2D3142] shadow-2xs">
             全部 (<span id="count-filter-all">6</span>)
           </button>
           <button id="filter-btn-pending" onclick="setSubmissionFilter('pending')"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-[#6B7280] hover:text-[#2D3142]">
-            ⏳ 只看未交 (<span id="count-filter-pending">6</span>)
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold transition text-[#6B7280] hover:text-[#2D3142]">
+            ⏳ 未交 (<span id="count-filter-pending">6</span>)
           </button>
           <button id="filter-btn-submitted" onclick="setSubmissionFilter('submitted')"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-[#6B7280] hover:text-[#2D3142]">
-            ✔ 只看已交 (<span id="count-filter-submitted">0</span>)
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold transition text-[#6B7280] hover:text-[#2D3142]">
+            ✔ 已交 (<span id="count-filter-submitted">0</span>)
           </button>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <button id="btn-toggle-peer-detail" onclick="togglePeerDetailVisibility()"
-            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold transition">
-            🙈 隱藏互評對象（投影安全）
+            class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold transition">
+            🙈 隱藏互評對象
           </button>
           <button onclick="copyPendingStudentsList()"
-            class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition flex items-center gap-1.5">
-            <span>📋</span> 複製未交名單
+            class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+            📋 複製未交
           </button>
         </div>
       </div>
 
-      <div id="submission-status-list" class="my-4 overflow-y-auto flex-1 space-y-2 pr-1"></div>
+      <div id="submission-status-list" class="my-3 overflow-y-auto flex-1 space-y-2 pr-1"></div>
 
       <div class="pt-3 border-t border-[#EFECE6] flex items-center justify-between text-xs text-[#6B7280]">
-        <span>提示：在教室投影催交進度時，建議保持「隱藏互評對象」狀態以保護學生隱私</span>
+        <span class="hidden sm:inline">提示：在教室投影催交進度時，建議保持「隱藏互評對象」</span>
         <button onclick="toggleSubmissionStatusModal(false)"
-          class="px-5 py-2.5 rounded-2xl bg-[#2D3142] hover:bg-[#1E222E] text-white text-sm font-bold transition">
+          class="w-full sm:w-auto px-5 py-2 rounded-2xl bg-[#2D3142] hover:bg-[#1E222E] text-white text-sm font-bold transition">
           關閉視窗
         </button>
       </div>
@@ -795,13 +934,13 @@
   </div>
 
   <!-- =========================================================================
-       管理全班學生名單彈出視窗 (Modal - 僅導師可開啟)
+       管理全班學生名單彈出視窗 (Modal)
   ========================================================================= -->
   <div id="roster-manager-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-[#EAE4DA] max-h-[90vh] flex flex-col">
-      <div class="flex items-center justify-between pb-4 border-b border-[#EFECE6]">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border border-[#EAE4DA] max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-[#EFECE6]">
         <div>
-          <h3 class="text-lg font-bold text-[#2D3142]">⚙️ 管理全班學生名單（同步全班連線室）</h3>
+          <h3 class="text-base sm:text-lg font-bold text-[#2D3142]">⚙️ 管理全班學生名單（同步全班連線室）</h3>
           <p class="text-xs text-[#6B7280] mt-0.5">儲存後會自動同步給所有輸入相同「班級連線代碼」的學生裝置</p>
         </div>
         <button onclick="toggleRosterModal(false)" class="w-8 h-8 rounded-full bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#6B7280] flex items-center justify-center font-bold">
@@ -809,8 +948,8 @@
         </button>
       </div>
 
-      <div class="overflow-y-auto py-4 space-y-5 flex-1">
-        <div class="bg-[#FAF8F5] rounded-2xl p-4 border border-[#E5DFD5]">
+      <div class="overflow-y-auto py-4 space-y-4 flex-1">
+        <div class="bg-[#FAF8F5] rounded-2xl p-3.5 border border-[#E5DFD5]">
           <label for="bulk-roster-textarea" class="block text-sm font-bold text-[#2D3142] mb-1">
             📋 方式一：從 Excel / 點名單批量貼上（每行一位學生）
           </label>
@@ -840,13 +979,13 @@
             </button>
           </div>
 
-          <div id="modal-roster-chips" class="flex flex-wrap gap-2 max-h-44 overflow-y-auto p-3 rounded-2xl bg-[#FAF8F5] border border-[#EFECE6]"></div>
+          <div id="modal-roster-chips" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-3 rounded-2xl bg-[#FAF8F5] border border-[#EFECE6]"></div>
         </div>
       </div>
 
-      <div class="pt-4 border-t border-[#EFECE6] flex justify-end gap-2.5">
+      <div class="pt-3 border-t border-[#EFECE6] flex justify-end gap-2.5">
         <button onclick="saveAndCloseRosterModal()"
-          class="px-6 py-2.5 rounded-2xl bg-[#E07A5F] hover:bg-[#D06549] text-white text-sm font-bold transition">
+          class="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-[#E07A5F] hover:bg-[#D06549] text-white text-sm font-bold transition">
           儲存並同步至全班連線室
         </button>
       </div>
@@ -854,7 +993,7 @@
   </div>
 
   <!-- =========================================================================
-       系統訊息提示彈窗 (取代 alert)
+       系統訊息提示彈窗
   ========================================================================= -->
   <div id="toast-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-[#EAE4DA] text-center">
@@ -871,7 +1010,7 @@
   </div>
 
   <!-- =========================================================================
-       核心業務邏輯、導師密碼權限控制、整批直式A4輸出引擎
+       核心業務邏輯、手機端響應式互動、導師清空評語功能、整批直式A4輸出引擎
   ========================================================================= -->
   <script>
     // 全班預設學生名單
@@ -885,7 +1024,7 @@
     ];
 
     // =========================================================================
-    // 導師權限與密碼保護系統（絕不在畫面上顯示預設密碼，防止學生窺探）
+    // 導師權限與密碼保護系統
     // =========================================================================
     const _INTERNAL_DEFAULT_KEY = "8888";
     const teacherAuthState = {
@@ -898,15 +1037,17 @@
     function updateTeacherAuthUI() {
       const authBtn = document.getElementById("teacher-auth-btn");
       const statusModalBtn = document.getElementById("btn-open-status-modal");
+      const clearModalBtn = document.getElementById("btn-open-clear-modal");
       const reportLockIcon = document.getElementById("report-tab-lock-icon");
       const formTools = document.getElementById("teacher-form-tools");
 
       if (teacherAuthState.isUnlocked) {
         if (authBtn) {
-          authBtn.innerHTML = `<span>🔓</span> <span>導師已解鎖（點擊鎖定）</span>`;
-          authBtn.className = "px-3 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50 font-semibold transition flex items-center gap-1.5";
+          authBtn.innerHTML = `<span>🔓</span> <span>已解鎖</span>`;
+          authBtn.className = "px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50 font-semibold transition flex items-center gap-1";
         }
         if (statusModalBtn) statusModalBtn.classList.remove("hidden");
+        if (clearModalBtn) clearModalBtn.classList.remove("hidden");
         if (reportLockIcon) reportLockIcon.textContent = "✨";
         if (formTools) {
           formTools.classList.remove("hidden");
@@ -915,9 +1056,10 @@
       } else {
         if (authBtn) {
           authBtn.innerHTML = `<span>🔒</span> <span>導師專區</span>`;
-          authBtn.className = "px-3 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-semibold transition flex items-center gap-1.5";
+          authBtn.className = "px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-semibold transition flex items-center gap-1";
         }
         if (statusModalBtn) statusModalBtn.classList.add("hidden");
+        if (clearModalBtn) clearModalBtn.classList.add("hidden");
         if (reportLockIcon) reportLockIcon.textContent = "🔒";
         if (formTools) {
           formTools.classList.add("hidden");
@@ -975,7 +1117,7 @@
         if (typeof action === "function") {
           action();
         } else {
-          showToast("導師權限已解鎖", "您現在可以檢視全班能量卡雷達圖、追蹤已交/未交名單，以及編輯學生名單。", "🔓");
+          showToast("導師權限已解鎖", "您現在可以檢視全班能量卡雷達圖、追蹤已交/未交名單、編輯學生名單，或清空評語紀錄。", "🔓");
         }
       } else {
         if (errorEl) errorEl.classList.remove("hidden");
@@ -1016,10 +1158,11 @@
       teacherAuthState.isUnlocked = false;
       teacherAuthState.showPeerDetailsInModal = false;
       toggleSubmissionStatusModal(false);
+      toggleClearDataModal(false);
       toggleRosterModal(false);
       closeChangePinModal();
       updateTeacherAuthUI();
-      showToast("已鎖定導師權限", "系統已切換回「學生填寫保護模式」，能量卡總覽與後台名單已隱藏。", "🔒");
+      showToast("已鎖定導師權限", "系統已切換回「學生填寫保護模式」，能量卡總覽與後台功能已隱藏。", "🔒");
     }
 
     function togglePeerDetailVisibility() {
@@ -1027,14 +1170,157 @@
       const btn = document.getElementById("btn-toggle-peer-detail");
       if (btn) {
         if (teacherAuthState.showPeerDetailsInModal) {
-          btn.innerHTML = "👁️ 顯示互評對象（注意隱私）";
-          btn.className = "px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition";
+          btn.innerHTML = "👁️ 顯示互評對象";
+          btn.className = "px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition";
         } else {
-          btn.innerHTML = "🙈 隱藏互評對象（投影安全）";
-          btn.className = "px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold transition";
+          btn.innerHTML = "🙈 隱藏互評對象";
+          btn.className = "px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold transition";
         }
       }
       window.renderSubmissionStatusList();
+    }
+
+    // =========================================================================
+    // 導師專用：清空評語與作答紀錄功能 (支援本機與 Firestore 雲端同步清理)
+    // =========================================================================
+    function toggleClearDataModal(show) {
+      const modal = document.getElementById("clear-data-modal");
+      if (!modal) return;
+      if (show) {
+        if (!teacherAuthState.isUnlocked) {
+          openTeacherPinModal(() => toggleClearDataModal(true));
+          return;
+        }
+        const roomEl = document.getElementById("clear-modal-room-code");
+        if (roomEl && window.cloudState) {
+          roomEl.textContent = window.cloudState.roomCode;
+        }
+        const selectEl = document.getElementById("clear-single-student-select");
+        if (selectEl) {
+          selectEl.innerHTML = window.STUDENTS.map(
+            (s) => `<option value="${s}">${s}</option>`
+          ).join("");
+        }
+        modal.classList.remove("hidden");
+      } else {
+        modal.classList.add("hidden");
+      }
+    }
+
+    // 1. 僅清空所有質性評語文字（保留 1～5 分量表分數）
+    async function executeClearQualitativeTextsOnly() {
+      if (!teacherAuthState.isUnlocked) return;
+
+      // 清理本機紀錄
+      state.localSubmissions.forEach((sub) => {
+        if (sub.selfEval) {
+          sub.selfEval.highlight = "";
+          sub.selfEval.reminder = "";
+        }
+        if (Array.isArray(sub.partners)) {
+          sub.partners.forEach((p) => {
+            p.highlight = "";
+            p.reminder = "";
+          });
+        }
+      });
+
+      // 同步清理雲端 Firestore 文件中的文字欄位
+      if (window.cloudState && window.cloudState.isReady && window.cloudState.db && window._fb) {
+        const { doc, updateDoc } = window._fb;
+        const appId = window.cloudState.appId;
+        const db = window.cloudState.db;
+        const targetDocs = window.cloudState.liveSubmissions || [];
+
+        try {
+          await Promise.all(
+            targetDocs.map((item) => {
+              if (!item.id) return Promise.resolve();
+              const docRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_submissions", item.id);
+              const updatedSelf = item.selfEval
+                ? { ...item.selfEval, highlight: "", reminder: "" }
+                : { highlight: "", reminder: "" };
+              const updatedPartners = Array.isArray(item.partners)
+                ? item.partners.map((p) => ({ ...p, highlight: "", reminder: "" }))
+                : [];
+              return updateDoc(docRef, {
+                selfEval: updatedSelf,
+                partners: updatedPartners
+              });
+            })
+          );
+        } catch (err) {
+          console.warn("雲端清空文字評語提示：", err);
+        }
+      }
+
+      window.recomputeAggregatedCardsFromCloud();
+      toggleClearDataModal(false);
+      showToast("已清空全班質性評語文字", "所有學生的文字留言（閃光點與溫柔提醒）皆已清空，六大指標分數則完整保留。", "✅");
+    }
+
+    // 2. 清除指定單一學生的繳交紀錄
+    async function executeClearSingleStudentSubmission() {
+      if (!teacherAuthState.isUnlocked) return;
+      const selectEl = document.getElementById("clear-single-student-select");
+      const targetStudent = selectEl ? selectEl.value : "";
+      if (!targetStudent) return;
+
+      state.localSubmissions = state.localSubmissions.filter((sub) => sub.evaluator !== targetStudent);
+
+      if (window.cloudState && window.cloudState.isReady && window.cloudState.db && window._fb) {
+        const { doc, deleteDoc } = window._fb;
+        const appId = window.cloudState.appId;
+        const db = window.cloudState.db;
+        const matchingDocs = (window.cloudState.liveSubmissions || []).filter(
+          (item) => item.evaluator === targetStudent && item.id
+        );
+
+        try {
+          await Promise.all(
+            matchingDocs.map((item) => {
+              const docRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_submissions", item.id);
+              return deleteDoc(docRef);
+            })
+          );
+        } catch (err) {
+          console.warn("雲端刪除單一學生紀錄提示：", err);
+        }
+      }
+
+      window.recomputeAggregatedCardsFromCloud();
+      toggleClearDataModal(false);
+      showToast("已清除該生作答紀錄", `「${targetStudent}」的繳交紀錄已刪除，該生現在可以重新填寫並送出。`, "✅");
+    }
+
+    // 3. 清空全班所有評語與分數（完全歸零，保留名單）
+    async function executeClearAllSubmissions() {
+      if (!teacherAuthState.isUnlocked) return;
+
+      state.localSubmissions = [];
+
+      if (window.cloudState && window.cloudState.isReady && window.cloudState.db && window._fb) {
+        const { doc, deleteDoc } = window._fb;
+        const appId = window.cloudState.appId;
+        const db = window.cloudState.db;
+        const allDocs = window.cloudState.liveSubmissions || [];
+
+        try {
+          await Promise.all(
+            allDocs.map((item) => {
+              if (!item.id) return Promise.resolve();
+              const docRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_submissions", item.id);
+              return deleteDoc(docRef);
+            })
+          );
+        } catch (err) {
+          console.warn("雲端清空全班紀錄提示：", err);
+        }
+      }
+
+      window.recomputeAggregatedCardsFromCloud();
+      toggleClearDataModal(false);
+      showToast("全班評語與分數已全部清空", `班級連線室【${window.cloudState.roomCode}】的作答紀錄已歸零，全班 ${window.STUDENTS.length} 人名單已完整保留。`, "🧹");
     }
 
     // =========================================================================
@@ -1460,13 +1746,13 @@
       if (viewName === "form") {
         formView.classList.remove("hidden");
         reportView.classList.add("hidden");
-        tabForm.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-[#2D3142] shadow-sm";
-        tabReport.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all text-[#6B7280] hover:text-[#2D3142] flex items-center justify-center gap-1.5";
+        tabForm.className = "flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-[#2D3142] shadow-xs";
+        tabReport.className = "flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-[#6B7280] hover:text-[#2D3142] flex items-center justify-center gap-1.5";
       } else {
         formView.classList.add("hidden");
         reportView.classList.remove("hidden");
-        tabReport.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-[#2D3142] shadow-sm flex items-center justify-center gap-1.5";
-        tabForm.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all text-[#6B7280] hover:text-[#2D3142]";
+        tabReport.className = "flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-[#2D3142] shadow-xs flex items-center justify-center gap-1.5";
+        tabForm.className = "flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-[#6B7280] hover:text-[#2D3142]";
         const selectedStudent = document.getElementById("report-student-select").value || window.STUDENTS[0];
         renderEnergyCard(selectedStudent);
       }
@@ -1505,7 +1791,10 @@
       } else if (state.activePartnerIdx < state.partnerCount - 1) {
         switchActiveStep("partner", state.activePartnerIdx + 1);
       }
-      window.scrollTo({ top: 140, behavior: "smooth" });
+      const evalCard = document.getElementById("evaluation-card");
+      if (evalCard) {
+        evalCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
 
     function handleTargetStudentChange() {
@@ -1542,6 +1831,43 @@
       };
     }
 
+    function updateMobileFooterProgress() {
+      const selfStatus = getSelfStatus();
+      let completedPartners = 0;
+      let totalAnswered = selfStatus.answeredCount;
+      const totalRequired = (1 + state.partnerCount) * 18;
+
+      for (let i = 0; i < state.partnerCount; i++) {
+        const st = getPartnerStatus(i);
+        totalAnswered += st.answeredCount;
+        if (st.isComplete) completedPartners++;
+      }
+
+      const pct = Math.min(100, Math.round((totalAnswered / totalRequired) * 100));
+      const labelEl = document.getElementById("mobile-progress-label");
+      const barEl = document.getElementById("mobile-progress-bar");
+      const mobileNextBtn = document.getElementById("mobile-btn-next");
+
+      if (labelEl) {
+        labelEl.textContent = `自評 ${selfStatus.answeredCount}/18 ｜ 夥伴完成 ${completedPartners}/${state.partnerCount}`;
+      }
+      if (barEl) {
+        barEl.style.width = `${pct}%`;
+        barEl.className = pct === 100 ? "h-full bg-emerald-500 transition-all duration-300" : "h-full bg-[#E07A5F] transition-all duration-300";
+      }
+      if (mobileNextBtn) {
+        if (state.activeStepType === "self") {
+          mobileNextBtn.classList.remove("hidden");
+          mobileNextBtn.textContent = "夥伴1 →";
+        } else if (state.activePartnerIdx < state.partnerCount - 1) {
+          mobileNextBtn.classList.remove("hidden");
+          mobileNextBtn.textContent = `夥伴${state.activePartnerIdx + 2} →`;
+        } else {
+          mobileNextBtn.classList.add("hidden");
+        }
+      }
+    }
+
     function renderStepTabs() {
       const maxAllowed = Math.min(6, Math.max(1, window.STUDENTS.length - 1));
       const countDisplay = document.getElementById("partner-count-display");
@@ -1556,9 +1882,9 @@
       const selfBadge = document.getElementById("self-tab-badge");
       if (selfBtn && selfBadge) {
         const isSelfActive = state.activeStepType === "self";
-        selfBtn.className = `w-full rounded-xl p-3 border-2 text-left transition-all flex items-center justify-between ${
+        selfBtn.className = `w-full rounded-xl p-2.5 sm:p-3 border-2 text-left transition-all flex items-center justify-between ${
           isSelfActive
-            ? "bg-white border-amber-500 shadow-sm ring-2 ring-amber-400/20"
+            ? "bg-white border-amber-500 shadow-xs ring-2 ring-amber-400/20"
             : selfStatus.isComplete
             ? "bg-emerald-50/70 border-emerald-300 hover:bg-white"
             : "bg-white/70 border-amber-200 hover:bg-white"
@@ -1570,35 +1896,38 @@
       }
 
       const container = document.getElementById("partner-tabs-container");
-      if (!container) return;
-      container.innerHTML = state.partners
-        .map((p, idx) => {
-          const status = getPartnerStatus(idx);
-          const isActive = state.activeStepType === "partner" && idx === state.activePartnerIdx;
-          const borderClass = isActive
-            ? "border-[#E07A5F] bg-white shadow-sm ring-2 ring-[#E07A5F]/20"
-            : status.isComplete
-            ? "border-[#81B29A] bg-[#81B29A]/10 hover:bg-white"
-            : "border-[#E5DFD5] bg-white/70 hover:bg-white";
+      if (container) {
+        container.innerHTML = state.partners
+          .map((p, idx) => {
+            const status = getPartnerStatus(idx);
+            const isActive = state.activeStepType === "partner" && idx === state.activePartnerIdx;
+            const borderClass = isActive
+              ? "border-[#E07A5F] bg-white shadow-xs ring-2 ring-[#E07A5F]/20"
+              : status.isComplete
+              ? "border-[#81B29A] bg-[#81B29A]/10 hover:bg-white"
+              : "border-[#E5DFD5] bg-white/70 hover:bg-white";
 
-          return `
-            <button onclick="switchActiveStep('partner', ${idx})"
-              class="rounded-xl p-2.5 border-2 text-left transition-all flex flex-col justify-between ${borderClass}">
-              <div class="flex items-center justify-between w-full mb-1">
-                <span class="text-xs font-bold ${isActive ? "text-[#E07A5F]" : "text-[#6B7280]"}">夥伴 ${idx + 1}</span>
-                <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-                  status.isComplete ? "bg-[#81B29A]/25 text-[#2F5E48]" : "bg-[#F3EFEA] text-[#8C857B]"
-                }">
-                  ${status.isComplete ? "✔ 完成" : `${status.answeredCount}/18`}
-                </span>
-              </div>
-              <div class="text-xs font-bold text-[#2D3142] truncate">
-                ${p.target || "尚未選擇對象"}
-              </div>
-            </button>
-          `;
-        })
-        .join("");
+            return `
+              <button onclick="switchActiveStep('partner', ${idx})"
+                class="rounded-xl p-2.5 border-2 text-left transition-all flex flex-col justify-between ${borderClass}">
+                <div class="flex items-center justify-between w-full mb-1">
+                  <span class="text-xs font-bold ${isActive ? "text-[#E07A5F]" : "text-[#6B7280]"}">夥伴 ${idx + 1}</span>
+                  <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
+                    status.isComplete ? "bg-[#81B29A]/25 text-[#2F5E48]" : "bg-[#F3EFEA] text-[#8C857B]"
+                  }">
+                    ${status.isComplete ? "✔ 完成" : `${status.answeredCount}/18`}
+                  </span>
+                </div>
+                <div class="text-xs font-bold text-[#2D3142] truncate">
+                  ${p.target || "尚未選擇"}
+                </div>
+              </button>
+            `;
+          })
+          .join("");
+      }
+
+      updateMobileFooterProgress();
     }
 
     function renderEvaluationForm() {
@@ -1628,17 +1957,17 @@
         activeDataObj = state.selfEval;
         if (cardEl) cardEl.classList.add("self-mode");
         stepBadge.textContent = "第一步｜自我檢核（自評）";
-        stepBadge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 mb-2";
+        stepBadge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 mb-1.5";
         stepTitle.textContent = `自我對話：回顧這學期的「${state.evaluator}」`;
         stepSubtitle.textContent = "請誠實客觀地為自己這學期的日常表現打分（1～5 分），所有回饋皆採匿名彙整交由導師統整。";
 
         targetLabel.textContent = "目前檢核對象（本人）";
         targetSelect.disabled = true;
-        targetSelect.className = "w-full rounded-2xl border-2 border-amber-400 bg-amber-50/70 px-4 py-2.5 text-sm font-bold text-amber-950 cursor-not-allowed";
+        targetSelect.className = "w-full rounded-2xl border-2 border-amber-400 bg-amber-50/70 px-3.5 py-2.5 text-base sm:text-sm font-bold text-amber-950 cursor-not-allowed";
         targetSelect.innerHTML = `<option value="${state.evaluator}">${state.evaluator}（本人自評）</option>`;
 
         qualIcon.textContent = "🪞";
-        qualIcon.className = "w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base";
+        qualIcon.className = "w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base shrink-0";
         qualTitle.textContent = "看見自己的閃光點 × 給下學期的自我約定";
         qualDesc.textContent = "自由選填：肯定自己這學期的努力，也可寫下一個下學期想微調的小目標";
         q19Label.textContent = "19.【這學期我最欣賞自己的表現】";
@@ -1649,7 +1978,7 @@
 
         chipsContainer.innerHTML = SELF_STARTERS.map(
           (s) => `<button type="button" onclick="insertStarterSentence('${s}')"
-            class="text-[11px] bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-full px-2.5 py-1 transition">
+            class="text-xs sm:text-[11px] bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-full px-3 py-1.5 sm:px-2.5 sm:py-1 transition">
             + ${s}
           </button>`
         ).join("");
@@ -1661,13 +1990,13 @@
         activeDataObj = state.partners[idx];
         if (cardEl) cardEl.classList.remove("self-mode");
         stepBadge.textContent = `第二步｜同儕互評（夥伴 ${idx + 1} / 共 ${state.partnerCount} 位）`;
-        stepBadge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#E07A5F]/15 text-[#E07A5F] mb-2";
+        stepBadge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#E07A5F]/15 text-[#E07A5F] mb-1.5";
         stepTitle.textContent = `正在觀察夥伴：${activeDataObj.target || "請選擇夥伴"}`;
-        stepSubtitle.textContent = "請依據這學期的實際相處與合作經驗，勾選最貼近他日常表現的描述（系統採匿名保護）。";
+        stepSubtitle.textContent = "請依據這學期的實際相處與合作經驗，點選最貼近他日常表現的描述（系統採匿名保護）。";
 
         targetLabel.textContent = "選擇被評量夥伴（自動排除本人）";
         targetSelect.disabled = false;
-        targetSelect.className = "w-full rounded-2xl border-2 border-[#E07A5F]/40 bg-[#FFFDFB] px-4 py-2.5 text-sm font-bold text-[#2D3142] focus:outline-none focus:border-[#E07A5F]";
+        targetSelect.className = "w-full rounded-2xl border-2 border-[#E07A5F]/40 bg-[#FFFDFB] px-3.5 py-2.5 text-base sm:text-sm font-bold text-[#2D3142] focus:outline-none focus:border-[#E07A5F]";
 
         const availableTargets = window.STUDENTS.filter((s) => s !== state.evaluator);
         targetSelect.innerHTML =
@@ -1676,13 +2005,13 @@
             .map((s) => {
               const isUsedElsewhere = state.partners.some((p, i) => i !== idx && p.target === s);
               return `<option value="${s}" ${s === activeDataObj.target ? "selected" : ""} ${isUsedElsewhere ? "disabled" : ""}>
-                ${s} ${isUsedElsewhere ? "(已在其他夥伴分頁選取)" : ""}
+                ${s} ${isUsedElsewhere ? "(已在其他分頁選取)" : ""}
               </option>`;
             })
             .join("");
 
         qualIcon.textContent = "💌";
-        qualIcon.className = "w-8 h-8 rounded-xl bg-[#E07A5F]/15 text-[#E07A5F] flex items-center justify-center text-base";
+        qualIcon.className = "w-8 h-8 rounded-xl bg-[#E07A5F]/15 text-[#E07A5F] flex items-center justify-center text-base shrink-0";
         qualTitle.textContent = "暖心質性回饋（匿名彙整給夥伴）";
         qualDesc.textContent = "自由選填：真誠的文字最能帶來力量（留白亦可直接送出）";
         q19Label.textContent = "19.【這學期他最讓你欣賞的閃光點】";
@@ -1693,7 +2022,7 @@
 
         chipsContainer.innerHTML = PEER_STARTERS.map(
           (s) => `<button type="button" onclick="insertStarterSentence('${s}')"
-            class="text-[11px] bg-white hover:bg-[#3D5A80]/10 text-[#3D5A80] border border-[#3D5A80]/25 rounded-full px-2.5 py-1 transition">
+            class="text-xs sm:text-[11px] bg-white hover:bg-[#3D5A80]/10 text-[#3D5A80] border border-[#3D5A80]/25 rounded-full px-3 py-1.5 sm:px-2.5 sm:py-1 transition">
             + ${s}
           </button>`
         ).join("");
@@ -1709,6 +2038,7 @@
       highlightInput.value = activeDataObj.highlight || "";
       reminderInput.value = activeDataObj.reminder || "";
 
+      // 手機版與桌機版自適應選項卡片：手機端採橫向單手好按列，桌機端維持五欄並排
       const dimContainer = document.getElementById("dimensions-container");
       dimContainer.innerHTML = DIMENSIONS_DATA.map((dim) => {
         const questionsHtml = dim.questions
@@ -1720,20 +2050,21 @@
                 const isSelected = selectedScore === scoreVal;
                 return `
                   <button type="button" onclick="selectQuestionScore('${q.id}', ${scoreVal})"
-                    class="scale-option text-left p-3 rounded-2xl border border-[#E5DFD5] bg-[#FAF8F5] flex flex-col justify-between h-full ${
+                    class="scale-option text-left p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border border-[#E5DFD5] bg-[#FAF8F5] flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-2.5 sm:gap-1.5 h-full ${
                       isSelected ? "selected" : ""
                     }">
-                    <div class="flex items-center justify-between mb-1.5">
-                      <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg text-xs font-bold ${
+                    <div class="flex items-center justify-between shrink-0 sm:w-full">
+                      <span class="inline-flex items-center justify-center w-7 h-7 sm:w-6 sm:h-6 rounded-lg text-xs font-bold ${
                         isSelected ? "bg-white text-[#2D3142]" : "bg-[#EAE4DA] text-[#4B5563]"
                       }">
                         ${scoreVal}
                       </span>
-                      ${isSelected ? '<span class="text-xs font-bold">✔ 已選</span>' : ""}
+                      ${isSelected ? '<span class="hidden sm:inline text-xs font-bold">✔ 已選</span>' : ""}
                     </div>
-                    <p class="scale-desc text-xs leading-relaxed ${isSelected ? "text-white font-medium" : "text-[#4B5563]"}">
+                    <p class="scale-desc flex-1 text-xs sm:text-xs leading-snug sm:leading-relaxed ${isSelected ? "text-white font-medium" : "text-[#4B5563]"}">
                       ${desc}
                     </p>
+                    ${isSelected ? '<span class="sm:hidden text-xs font-bold shrink-0">✔</span>' : ""}
                   </button>
                 `;
               })
@@ -1741,15 +2072,15 @@
 
             return `
               <div class="pt-4 first:pt-0">
-                <div class="flex items-center justify-between mb-2.5">
+                <div class="flex items-center justify-between mb-2">
                   <h4 class="text-sm font-bold text-[#2D3142]">${q.title}</h4>
-                  <span class="text-xs font-semibold ${
+                  <span class="text-xs font-semibold shrink-0 ml-2 ${
                     selectedScore ? (isSelf ? "text-amber-700" : "text-[#E07A5F]") : "text-[#9CA3AF]"
                   }">
-                    ${selectedScore ? `已評 ${selectedScore} 分` : "待勾選"}
+                    ${selectedScore ? `${selectedScore} 分` : "待選"}
                   </span>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 sm:gap-2.5">
                   ${optionsHtml}
                 </div>
               </div>
@@ -1758,12 +2089,12 @@
           .join("");
 
         return `
-          <div class="rounded-2xl border border-[#EFECE6] p-4 sm:p-5 bg-[#FFFDFB]">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 mb-4 border-b border-[#F0EBE1]">
-              <h3 class="text-base font-bold text-[#3D5A80]">${dim.fullName}</h3>
+          <div class="rounded-2xl border border-[#EFECE6] p-3.5 sm:p-5 bg-[#FFFDFB]">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2.5 mb-3.5 border-b border-[#F0EBE1]">
+              <h3 class="text-sm sm:text-base font-bold text-[#3D5A80]">${dim.fullName}</h3>
               <span class="text-xs font-medium text-[#8C857B]">${dim.tagline}</span>
             </div>
-            <div class="space-y-5 divide-y divide-[#F5F1EB]">
+            <div class="space-y-4 sm:space-y-5 divide-y divide-[#F5F1EB]">
               ${questionsHtml}
             </div>
           </div>
@@ -1847,7 +2178,7 @@
       renderEvaluationForm();
       showToast(
         "示範資料已自動填入！",
-        `已為「${state.evaluator}」填滿【第一步：自我檢核】與【第二步：${count} 位夥伴】的 18 題指標與回饋。\n您現在可以直接點擊底部「匿名送出全部回饋」！`,
+        `已為「${state.evaluator}」填滿【第一步：自我檢核】與【第二步：${count} 位夥伴】的 18 題指標與回饋。\n您現在可以直接點擊「匿名送出全部回饋」！`,
         "✨"
       );
     }
@@ -1865,8 +2196,8 @@
         freshCards[s] = createEmptyCardData(s);
       });
 
-      const subs = (window.cloudState && window.cloudState.isConnected && window.cloudState.liveSubmissions.length > 0)
-        ? window.cloudState.liveSubmissions
+      const subs = (window.cloudState && window.cloudState.isConnected)
+        ? (window.cloudState.liveSubmissions || [])
         : state.localSubmissions;
 
       const latestByEvaluator = {};
@@ -2006,6 +2337,7 @@
         p.reminder = "";
       });
       switchActiveStep("self", 0);
+      window.scrollTo({ top: 0, behavior: "smooth" });
 
       showToast(
         "感謝你的真誠自我覺察與暖心回饋！",
@@ -2208,7 +2540,7 @@
     }
 
     // =========================================================================
-    // 單張 & 全班整批直式 A4 PDF 輸出引擎 (保證 1 位學生 = 1 張直式 A4 紙)
+    // 單張 & 全班整批直式 A4 PDF 輸出引擎
     // =========================================================================
     function buildSingleA4BatchSheetHTML(studentName) {
       const data = state.aggregatedCards[studentName] || createEmptyCardData(studentName);
@@ -2432,8 +2764,8 @@
       const btnPending = document.getElementById("filter-btn-pending");
       const btnSubmitted = document.getElementById("filter-btn-submitted");
 
-      const activeClass = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#2D3142] shadow-xs";
-      const inactiveClass = "px-3 py-1.5 rounded-lg text-xs font-semibold transition text-[#6B7280] hover:text-[#2D3142]";
+      const activeClass = "px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-[#2D3142] shadow-2xs";
+      const inactiveClass = "px-2.5 py-1 rounded-lg text-xs font-semibold transition text-[#6B7280] hover:text-[#2D3142]";
 
       if (btnAll) btnAll.className = filterType === "all" ? activeClass : inactiveClass;
       if (btnPending) btnPending.className = filterType === "pending" ? activeClass : inactiveClass;
@@ -2513,15 +2845,15 @@
             : "";
 
           return `
-            <div class="px-4 py-3 rounded-2xl border ${
+            <div class="px-3.5 py-2.5 rounded-2xl border ${
               isDone ? "bg-emerald-50/70 border-emerald-200" : "bg-amber-50/60 border-amber-200"
             }">
               <div class="flex items-center justify-between">
                 <span class="text-sm font-bold text-[#2D3142]">${student}</span>
                 ${
                   isDone
-                    ? `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">✔ 已完成繳交</span>`
-                    : `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">⏳ 尚未送出</span>`
+                    ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✔ 已交</span>`
+                    : `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">⏳ 未交</span>`
                 }
               </div>
               ${peerTagsHtml}
@@ -2553,7 +2885,7 @@
     }
 
     // =========================================================================
-    // 管理全班學生名單視窗邏輯（受導師密碼保護）
+    // 管理全班學生名單視窗邏輯
     // =========================================================================
     function toggleRosterModal(show) {
       const modal = document.getElementById("roster-manager-modal");
@@ -2732,14 +3064,14 @@
         const [
           { initializeApp },
           { getAuth, signInAnonymously, onAuthStateChanged },
-          { getFirestore, doc, setDoc, collection, addDoc, onSnapshot, serverTimestamp }
+          { getFirestore, doc, setDoc, updateDoc, deleteDoc, collection, addDoc, onSnapshot, serverTimestamp }
         ] = await Promise.all([
           import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
           import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
           import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
         ]);
 
-        window._fb = { doc, setDoc, collection, addDoc, onSnapshot, serverTimestamp };
+        window._fb = { doc, setDoc, updateDoc, deleteDoc, collection, addDoc, onSnapshot, serverTimestamp };
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -2754,14 +3086,14 @@
             window.cloudState.isReady = true;
             window.cloudState.isConnected = true;
             if (statusDot) statusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
-            if (statusText) statusText.textContent = "雲端連線已啟動｜全班填寫資料即時匿名彙整中";
+            if (statusText) statusText.textContent = "雲端連線已啟動｜即時同步中";
             window.subscribeToClassRoom(window.cloudState.roomCode);
           }
         });
       } catch (err) {
         console.warn("雲端連線異常：", err);
         if (statusDot) statusDot.className = "w-2.5 h-2.5 rounded-full bg-red-500";
-        if (statusText) statusText.textContent = "雲端連線失敗，請確認 Firebase 匿名登入與 Firestore 已啟用";
+        if (statusText) statusText.textContent = "雲端連線失敗，請檢查網路或 Firebase 設定";
       }
     }
 
@@ -2792,6 +3124,7 @@
           if (Array.isArray(data.students) && data.students.length > 0) {
             window.STUDENTS = [...data.students];
             window.syncAllRosterUI();
+            renderEvaluationForm();
           }
           window.recomputeAggregatedCardsFromCloud();
         } else {
