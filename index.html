@@ -46,7 +46,7 @@
 
     /* 量表選項卡片動態效果 */
     .scale-option {
-      transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: background-color 0.16s, border-color 0.16s, box-shadow 0.16s, transform 0.16s;
       touch-action: manipulation;
     }
     .scale-option:active {
@@ -1041,6 +1041,45 @@
     ];
 
     // =========================================================================
+    // 共用小工具與名單同步狀態(避免雲端舊資料覆蓋剛輸入的姓名)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    const rosterSync = { dirty: false, version: 0, timer: null, retryTimer: null };
+    let classMetaTimer = null;
+
+    function isRosterModalOpen() {
+      const m = document.getElementById("roster-manager-modal");
+      return !!(m && !m.classList.contains("hidden"));
+    }
+
+    // 名單有任何修改後呼叫:立即標記為「本機較新」,並延遲合併上傳雲端
+    function markRosterChanged() {
+      rosterSync.dirty = true;
+      rosterSync.version++;
+      clearTimeout(rosterSync.timer);
+      rosterSync.timer = setTimeout(flushRosterToCloud, 500);
+    }
+
+    async function flushRosterToCloud() {
+      const v = rosterSync.version;
+      clearTimeout(rosterSync.retryTimer);
+      let ok = false;
+      try {
+        ok = (await window.syncClassMetaToCloud()) === true;
+      } catch (e) {
+        ok = false;
+      }
+      if (ok) {
+        if (v === rosterSync.version) rosterSync.dirty = false;
+      } else {
+        rosterSync.retryTimer = setTimeout(flushRosterToCloud, 2000);
+      }
+    }
+
+    // =========================================================================
     // 導師權限與密碼保護系統
     // =========================================================================
     const _INTERNAL_DEFAULT_KEY = "8888";
@@ -1343,7 +1382,7 @@
         const selectEl = document.getElementById("clear-single-student-select");
         if (selectEl) {
           selectEl.innerHTML = window.STUDENTS.map(
-            (s) => `<option value="${s}">${s}</option>`
+            (s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`
           ).join("");
         }
         modal.classList.remove("hidden");
@@ -1783,9 +1822,13 @@
       if (badge) badge.textContent = `${className} ｜ ${semester}`;
       if (footer) footer.textContent = `${className} 期末同儕暖心互評系統`;
 
-      if (typeof window.syncClassMetaToCloud === "function") {
-        window.syncClassMetaToCloud().catch(() => {});
-      }
+      clearTimeout(classMetaTimer);
+      classMetaTimer = setTimeout(() => {
+        classMetaTimer = null;
+        if (typeof window.syncClassMetaToCloud === "function") {
+          window.syncClassMetaToCloud().catch(() => {});
+        }
+      }, 600);
     }
 
     window.syncAllRosterUI = function() {
@@ -1806,7 +1849,7 @@
       if (evalSelect) {
         const prevEval = state.evaluator;
         evalSelect.innerHTML = window.STUDENTS.map(
-          (s) => `<option value="${s}" ${s === prevEval ? "selected" : ""}>${s}</option>`
+          (s) => `<option value="${escapeHtml(s)}" ${s === prevEval ? "selected" : ""}>${escapeHtml(s)}</option>`
         ).join("");
 
         if (!window.STUDENTS.includes(prevEval) && window.STUDENTS.length > 0) {
@@ -1822,7 +1865,7 @@
       if (reportSelect) {
         const prevReport = reportSelect.value;
         reportSelect.innerHTML = window.STUDENTS.map(
-          (s) => `<option value="${s}">${s}</option>`
+          (s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`
         ).join("");
         if (window.STUDENTS.includes(prevReport)) {
           reportSelect.value = prevReport;
@@ -2220,50 +2263,7 @@
       const dimContainer = document.getElementById("dimensions-container");
       dimContainer.innerHTML = DIMENSIONS_DATA.map((dim) => {
         const questionsHtml = dim.questions
-          .map((q) => {
-            const selectedScore = activeDataObj.scores[q.id] || 0;
-            const optionsHtml = q.options
-              .map((desc, optIdx) => {
-                const scoreVal = optIdx + 1;
-                const isSelected = selectedScore === scoreVal;
-                return `
-                  <button type="button" onclick="selectQuestionScore('${q.id}', ${scoreVal})"
-                    class="scale-option text-left p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border border-[#E5DFD5] bg-[#FAF8F5] flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-2.5 sm:gap-1.5 h-full ${
-                      isSelected ? "selected" : ""
-                    }">
-                    <div class="flex items-center justify-between shrink-0 sm:w-full">
-                      <span class="inline-flex items-center justify-center w-7 h-7 sm:w-6 sm:h-6 rounded-lg text-xs font-bold ${
-                        isSelected ? "bg-white text-[#2D3142]" : "bg-[#EAE4DA] text-[#4B5563]"
-                      }">
-                        ${scoreVal}
-                      </span>
-                      ${isSelected ? '<span class="hidden sm:inline text-xs font-bold">✔ 已選</span>' : ""}
-                    </div>
-                    <p class="scale-desc flex-1 text-xs sm:text-xs leading-snug sm:leading-relaxed ${isSelected ? "text-white font-medium" : "text-[#4B5563]"}">
-                      ${desc}
-                    </p>
-                    ${isSelected ? '<span class="sm:hidden text-xs font-bold shrink-0">✔</span>' : ""}
-                  </button>
-                `;
-              })
-              .join("");
-
-            return `
-              <div class="pt-4 first:pt-0">
-                <div class="flex items-center justify-between mb-2">
-                  <h4 class="text-sm font-bold text-[#2D3142]">${q.title}</h4>
-                  <span class="text-xs font-semibold shrink-0 ml-2 ${
-                    selectedScore ? (isSelf ? "text-amber-700" : "text-[#E07A5F]") : "text-[#9CA3AF]"
-                  }">
-                    ${selectedScore ? `${selectedScore} 分` : "待選"}
-                  </span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 sm:gap-2.5">
-                  ${optionsHtml}
-                </div>
-              </div>
-            `;
-          })
+          .map((q) => buildQuestionHTML(q, activeDataObj.scores[q.id] || 0, isSelf))
           .join("");
 
         return `
@@ -2280,14 +2280,89 @@
       }).join("");
     }
 
+    // 單一題目的 HTML(點選分數時只重繪該題,不再重繪整份 18 題)
+    function buildQuestionHTML(q, selectedScore, isSelf) {
+      const optionsHtml = q.options
+        .map((desc, optIdx) => {
+          const scoreVal = optIdx + 1;
+          const isSelected = selectedScore === scoreVal;
+          return `
+            <button type="button" onclick="selectQuestionScore('${q.id}', ${scoreVal})"
+              class="scale-option text-left p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border border-[#E5DFD5] bg-[#FAF8F5] flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-2.5 sm:gap-1.5 h-full ${isSelected ? "selected" : ""}">
+              <div class="flex items-center justify-between shrink-0 sm:w-full">
+                <span class="inline-flex items-center justify-center w-7 h-7 sm:w-6 sm:h-6 rounded-lg text-xs font-bold ${isSelected ? "bg-white text-[#2D3142]" : "bg-[#EAE4DA] text-[#4B5563]"}">
+                  ${scoreVal}
+                </span>
+                ${isSelected ? '<span class="hidden sm:inline text-xs font-bold">✔ 已選</span>' : ""}
+              </div>
+              <p class="scale-desc flex-1 text-xs sm:text-xs leading-snug sm:leading-relaxed ${isSelected ? "text-white font-medium" : "text-[#4B5563]"}">
+                ${desc}
+              </p>
+              ${isSelected ? '<span class="sm:hidden text-xs font-bold shrink-0">✔</span>' : ""}
+            </button>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="pt-4 first:pt-0" id="qblock-${q.id}">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-sm font-bold text-[#2D3142]">${q.title}</h4>
+            <span class="text-xs font-semibold shrink-0 ml-2 ${selectedScore ? (isSelf ? "text-amber-700" : "text-[#E07A5F]") : "text-[#9CA3AF]"}">
+              ${selectedScore ? `${selectedScore} 分` : "待選"}
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 sm:gap-2.5">
+            ${optionsHtml}
+          </div>
+        </div>
+      `;
+    }
+
     function selectQuestionScore(qId, scoreVal) {
       if (state.activeStepType === "self") {
         state.selfEval.scores[qId] = scoreVal;
       } else {
         state.partners[state.activePartnerIdx].scores[qId] = scoreVal;
       }
-      renderStepTabs();
-      renderEvaluationForm();
+      // 只更新這一題 + 進度徽章,不重繪整份表單
+      const isSelf = state.activeStepType === "self";
+      const dataObj = isSelf ? state.selfEval : state.partners[state.activePartnerIdx];
+      let q = null;
+      DIMENSIONS_DATA.some((dim) => (q = dim.questions.find((x) => x.id === qId)));
+      const block = document.getElementById("qblock-" + qId);
+      if (block && q) {
+        block.outerHTML = buildQuestionHTML(q, dataObj.scores[qId] || 0, isSelf);
+      } else {
+        renderEvaluationForm();
+      }
+      updateStatusBadgesOnly();
+    }
+
+    // 輕量更新:只改進度數字與徽章,不重建夥伴下拉選單
+    function updateStatusBadgesOnly() {
+      const selfStatus = getSelfStatus();
+      const selfBadge = document.getElementById("self-tab-badge");
+      const selfBtn = document.getElementById("step-self-btn");
+      if (selfBadge) {
+        selfBadge.textContent = selfStatus.isComplete ? "✔ 完成" : `${selfStatus.answeredCount}/18`;
+        selfBadge.className = `text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${
+          selfStatus.isComplete ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"
+        }`;
+      }
+      if (selfBtn) {
+        const isSelfActive = state.activeStepType === "self";
+        selfBtn.className = `w-full rounded-xl p-2.5 sm:p-3 border-2 text-left transition-all flex items-center justify-between ${
+          isSelfActive
+            ? "bg-white border-amber-500 shadow-xs ring-2 ring-amber-400/20"
+            : selfStatus.isComplete
+            ? "bg-emerald-50/70 border-emerald-300 hover:bg-white"
+            : "bg-white/70 border-amber-200 hover:bg-white"
+        }`;
+      }
+      // 夥伴分頁徽章較簡單,直接重建(最多 6 張小卡片,成本很低,但不碰下拉焦點)
+      if (state.activeStepType === "partner") renderStepTabs();
+      else updateMobileFooterProgress();
     }
 
     function handleQualitativeInput(field, val) {
@@ -2368,7 +2443,7 @@
       });
     }
 
-    window.recomputeAggregatedCardsFromCloud = function() {
+    window.recomputeAggregatedCardsNow = function() {
       const freshCards = {};
       window.STUDENTS.forEach((s) => {
         freshCards[s] = createEmptyCardData(s);
@@ -2436,6 +2511,15 @@
         const selectedStudent = document.getElementById("report-student-select")?.value || window.STUDENTS[0];
         renderEnergyCard(selectedStudent);
       }
+    };
+
+    let recomputeTimer = null;
+    window.recomputeAggregatedCardsFromCloud = function() {
+      if (recomputeTimer) return;
+      recomputeTimer = setTimeout(() => {
+        recomputeTimer = null;
+        window.recomputeAggregatedCardsNow();
+      }, 120);
     };
 
     function updateLiveSubmissionCounter() {
@@ -2506,7 +2590,7 @@
         }
       }
 
-      window.recomputeAggregatedCardsFromCloud();
+      window.recomputeAggregatedCardsNow();
 
       state.selfEval = { scores: {}, highlight: "", reminder: "" };
       state.partners.forEach((p) => {
@@ -3090,7 +3174,7 @@
       container.innerHTML = window.STUDENTS.map(
         (student, idx) => `
           <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#D6CFC2] text-xs font-semibold text-[#2D3142] shadow-2xs">
-            <span>${student}</span>
+            <span>${escapeHtml(student)}</span>
             <button type="button" onclick="removeSingleStudent(${idx})" title="移除此學生"
               class="text-[#9CA3AF] hover:text-red-500 font-bold ml-1">
               ✕
@@ -3114,6 +3198,7 @@
 
       const uniqueList = Array.from(new Set(lines));
       window.STUDENTS.splice(0, window.STUDENTS.length, ...uniqueList);
+      markRosterChanged();
       renderModalRosterChips();
       window.syncAllRosterUI();
       renderEvaluationForm();
@@ -3129,6 +3214,7 @@
         return;
       }
       window.STUDENTS.push(val);
+      markRosterChanged();
       input.value = "";
       document.getElementById("bulk-roster-textarea").value = window.STUDENTS.join("\n");
       renderModalRosterChips();
@@ -3142,6 +3228,7 @@
         return;
       }
       window.STUDENTS.splice(idx, 1);
+      markRosterChanged();
       document.getElementById("bulk-roster-textarea").value = window.STUDENTS.join("\n");
       renderModalRosterChips();
       window.syncAllRosterUI();
@@ -3149,12 +3236,9 @@
     }
 
     async function saveAndCloseRosterModal() {
-      if (typeof window.syncClassMetaToCloud === "function") {
-        try {
-          await window.syncClassMetaToCloud();
-        } catch (e) {}
-      }
+      clearTimeout(rosterSync.timer);
       toggleRosterModal(false);
+      if (rosterSync.dirty) await flushRosterToCloud();
     }
 
     function switchClassRoom() {
@@ -3167,6 +3251,7 @@
       if (window.cloudState) {
         window.cloudState.roomCode = newCode;
       }
+      rosterSync.dirty = false;
       if (typeof window.subscribeToClassRoom === "function") {
         window.subscribeToClassRoom(newCode);
       }
@@ -3242,14 +3327,14 @@
         const [
           { initializeApp },
           { getAuth, signInAnonymously, onAuthStateChanged },
-          { getFirestore, doc, setDoc, updateDoc, deleteDoc, collection, addDoc, onSnapshot, serverTimestamp }
+          { getFirestore, doc, setDoc, updateDoc, deleteDoc, collection, addDoc, onSnapshot, serverTimestamp, query, where }
         ] = await Promise.all([
           import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
           import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
           import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
         ]);
 
-        window._fb = { doc, setDoc, updateDoc, deleteDoc, collection, addDoc, onSnapshot, serverTimestamp };
+        window._fb = { doc, setDoc, updateDoc, deleteDoc, collection, addDoc, onSnapshot, serverTimestamp, query, where };
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -3277,7 +3362,7 @@
 
     window.subscribeToClassRoom = function(roomCode) {
       if (!window.cloudState.isReady || !window.cloudState.db || !window._fb) return;
-      const { doc, setDoc, collection, onSnapshot, serverTimestamp } = window._fb;
+      const { doc, setDoc, collection, onSnapshot, serverTimestamp, query, where } = window._fb;
 
       if (window.cloudState.unsubRoom) window.cloudState.unsubRoom();
       if (window.cloudState.unsubSubs) window.cloudState.unsubSubs();
@@ -3288,18 +3373,26 @@
 
       const roomDocRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_rooms", roomCode);
       window.cloudState.unsubRoom = onSnapshot(roomDocRef, (snap) => {
+        // 本機剛寫入的暫時回聲:略過,避免用舊資料蓋掉使用者正在輸入的內容
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
         if (snap.exists()) {
           const data = snap.data();
           window.cloudState.roomMeta = data;
-          if (data.className) {
-            const classInput = document.getElementById("class-name-input");
-            if (classInput) classInput.value = data.className;
-          }
-          if (data.semester) {
-            const semInput = document.getElementById("semester-input");
-            if (semInput) semInput.value = data.semester;
-          }
-          if (Array.isArray(data.students) && data.students.length > 0) {
+          const setIfIdle = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && val && el.value !== val && document.activeElement !== el && !classMetaTimer) el.value = val;
+          };
+          setIfIdle("class-name-input", data.className);
+          setIfIdle("semester-input", data.semester);
+
+          // 本機名單有尚未上傳的修改、或名單視窗開著時,不用雲端資料覆蓋
+          if (
+            Array.isArray(data.students) &&
+            data.students.length > 0 &&
+            !rosterSync.dirty &&
+            !isRosterModalOpen() &&
+            JSON.stringify(data.students) !== JSON.stringify(window.STUDENTS)
+          ) {
             window.STUDENTS = [...data.students];
             window.syncAllRosterUI();
             renderEvaluationForm();
@@ -3318,7 +3411,8 @@
       });
 
       const subsColRef = collection(db, "artifacts", appId, "public", "data", "peer_eval_submissions");
-      window.cloudState.unsubSubs = onSnapshot(subsColRef, (querySnap) => {
+      const subsQuery = query(subsColRef, where("roomCode", "==", roomCode));
+      window.cloudState.unsubSubs = onSnapshot(subsQuery, (querySnap) => {
         const list = [];
         querySnap.forEach((docSnap) => {
           const item = docSnap.data();
@@ -3340,7 +3434,7 @@
     };
 
     window.syncClassMetaToCloud = async function() {
-      if (!window.cloudState.isReady || !window.cloudState.db || !window._fb) return;
+      if (!window.cloudState.isReady || !window.cloudState.db || !window._fb) return false;
       const { doc, setDoc, serverTimestamp } = window._fb;
       const appId = window.cloudState.appId;
       const roomCode = window.cloudState.roomCode;
@@ -3351,6 +3445,7 @@
         students: window.STUDENTS,
         updatedAt: serverTimestamp()
       }, { merge: true });
+      return true;
     };
 
     window.pushSubmissionToCloud = async function(payload) {
