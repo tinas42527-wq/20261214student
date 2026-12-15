@@ -1030,15 +1030,28 @@
        核心業務邏輯、夥伴卡片直接下拉選單、試算表匯出 (CSV)、導師清空評語、整批直式A4輸出
   ========================================================================= -->
   <script>
-    // 全班預設學生名單
-    window.STUDENTS = [
-      "01 陳宇軒",
-      "02 林品妍",
-      "03 張皓然",
-      "04 黃湘婷",
-      "05 李柏翰",
-      "06 吳宜蓁"
+    // 全班預設學生名單與各班本機名單備份
+    const DEFAULT_STUDENTS = [
+      "01 陳宇軒", "02 林品妍", "03 張皓然",
+      "04 黃湘婷", "05 李柏翰", "06 吳宜蓁"
     ];
+    const urlParams = new URLSearchParams(window.location.search);
+    const INITIAL_ROOM_CODE = (urlParams.get("room") || localStorage.getItem("hs_peer_eval_room_code") || "201-1151").trim();
+    function getRoomStorageKey(suffix, roomCode) {
+      const code = roomCode || window.cloudState?.roomCode || INITIAL_ROOM_CODE;
+      return `hs_peer_eval_${code}_${suffix}`;
+    }
+    function loadCachedStudentsForRoom(roomCode) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(getRoomStorageKey("roster", roomCode)) || "null");
+        if (Array.isArray(parsed) && parsed.length >= 2) return parsed;
+      } catch (e) {}
+      return [...DEFAULT_STUDENTS];
+    }
+    function saveCachedStudentsForRoom(roomCode, list) {
+      try { localStorage.setItem(getRoomStorageKey("roster", roomCode), JSON.stringify(list)); } catch (e) {}
+    }
+    window.STUDENTS = loadCachedStudentsForRoom(INITIAL_ROOM_CODE);
 
     // =========================================================================
     // 共用小工具與名單同步狀態(避免雲端舊資料覆蓋剛輸入的姓名)
@@ -1057,6 +1070,7 @@
 
     // 名單有任何修改後呼叫:立即標記為「本機較新」,並延遲合併上傳雲端
     function markRosterChanged() {
+      saveCachedStudentsForRoom(window.cloudState?.roomCode || INITIAL_ROOM_CODE, window.STUDENTS);
       rosterSync.dirty = true;
       rosterSync.version++;
       clearTimeout(rosterSync.timer);
@@ -1770,7 +1784,7 @@
 
     const state = {
       activeTab: "form",
-      evaluator: "01 陳宇軒",
+      evaluator: window.STUDENTS[0] || "",
       activeStepType: "self",
       activePartnerIdx: 0,
       partnerCount: 3,
@@ -1779,15 +1793,50 @@
         highlight: "",
         reminder: ""
       },
-      partners: [
-        { target: "02 林品妍", scores: {}, highlight: "", reminder: "" },
-        { target: "03 張皓然", scores: {}, highlight: "", reminder: "" },
-        { target: "04 黃湘婷", scores: {}, highlight: "", reminder: "" }
-      ],
+      partners: window.STUDENTS.filter((student) => student !== (window.STUDENTS[0] || "")).slice(0, 3).map((target) => ({ target, scores: {}, highlight: "", reminder: "" })),
       aggregatedCards: {},
       localSubmissions: [],
       submissionFilter: "all"
     };
+
+
+    // 作答草稿僅保存在目前裝置，依班級代碼分開，避免不同班級互相覆蓋
+    let draftSaveTimer = null;
+    function scheduleSaveDraft() {
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = setTimeout(() => {
+        try {
+          const draft = {
+            evaluator: state.evaluator,
+            partnerCount: state.partnerCount,
+            selfEval: state.selfEval,
+            partners: state.partners,
+            savedAt: Date.now()
+          };
+          localStorage.setItem(getRoomStorageKey("draft"), JSON.stringify(draft));
+        } catch (e) { console.warn("本機草稿暫存失敗：", e); }
+      }, 300);
+    }
+    function restoreDraftIfAvailable() {
+      try {
+        const raw = localStorage.getItem(getRoomStorageKey("draft"));
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft || typeof draft !== "object") return;
+        if (draft.evaluator && window.STUDENTS.includes(draft.evaluator)) state.evaluator = draft.evaluator;
+        if (Number.isInteger(draft.partnerCount) && draft.partnerCount >= 1) state.partnerCount = Math.min(draft.partnerCount, 6, Math.max(1, window.STUDENTS.length - 1));
+        if (draft.selfEval && typeof draft.selfEval === "object") state.selfEval = draft.selfEval;
+        if (Array.isArray(draft.partners) && draft.partners.length) state.partners = draft.partners.slice(0, 6);
+        if (state.partners.length < state.partnerCount) {
+          while (state.partners.length < state.partnerCount) state.partners.push({ target: "", scores: {}, highlight: "", reminder: "" });
+        }
+        state.partners = state.partners.map(p => ({ target: window.STUDENTS.includes(p.target) ? p.target : "", scores: p.scores || {}, highlight: p.highlight || "", reminder: p.reminder || "" }));
+      } catch (e) { console.warn("草稿還原失敗：", e); }
+    }
+    function clearSavedDraft() {
+      clearTimeout(draftSaveTimer);
+      try { localStorage.removeItem(getRoomStorageKey("draft")); } catch (e) {}
+    }
 
     function createEmptyCardData(studentName) {
       return {
@@ -1894,6 +1943,7 @@
       if (newCount < 1 || newCount > maxAllowed) return;
 
       state.partnerCount = newCount;
+      scheduleSaveDraft();
 
       if (state.partners.length < newCount) {
         const used = new Set(state.partners.map((p) => p.target));
@@ -1944,6 +1994,7 @@
     function handleEvaluatorChange() {
       const select = document.getElementById("evaluator-select");
       state.evaluator = select.value;
+      scheduleSaveDraft();
       const selfTabName = document.getElementById("self-tab-name");
       if (selfTabName) selfTabName.textContent = state.evaluator;
 
@@ -1964,6 +2015,7 @@
     function switchActiveStep(stepType, partnerIdx = 0) {
       state.activeStepType = stepType;
       state.activePartnerIdx = partnerIdx;
+      scheduleSaveDraft();
       renderStepTabs();
       renderEvaluationForm();
     }
@@ -1990,6 +2042,7 @@
       }
 
       state.partners[partnerIdx].target = newTarget;
+      scheduleSaveDraft();
       state.activeStepType = "partner";
       state.activePartnerIdx = partnerIdx;
       renderStepTabs();
@@ -2007,6 +2060,7 @@
       }
 
       state.partners[state.activePartnerIdx].target = newTarget;
+      scheduleSaveDraft();
       renderStepTabs();
       renderEvaluationForm();
     }
@@ -2337,6 +2391,7 @@
         renderEvaluationForm();
       }
       updateStatusBadgesOnly();
+      scheduleSaveDraft();
     }
 
     // 輕量更新:只改進度數字與徽章,不重建夥伴下拉選單
@@ -2371,6 +2426,7 @@
       } else {
         state.partners[state.activePartnerIdx][field] = val;
       }
+      scheduleSaveDraft();
     }
 
     function insertStarterSentence(text) {
@@ -2598,6 +2654,7 @@
         p.highlight = "";
         p.reminder = "";
       });
+      clearSavedDraft();
       switchActiveStep("self", 0);
       window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -3248,9 +3305,19 @@
         showToast("請輸入班級代碼", "班級連線代碼不能為空白喔！", "⚠️");
         return;
       }
-      if (window.cloudState) {
-        window.cloudState.roomCode = newCode;
-      }
+      const oldCode = window.cloudState?.roomCode || INITIAL_ROOM_CODE;
+      saveCachedStudentsForRoom(oldCode, window.STUDENTS);
+      if (window.cloudState) window.cloudState.roomCode = newCode;
+      localStorage.setItem("hs_peer_eval_room_code", newCode);
+      window.STUDENTS = loadCachedStudentsForRoom(newCode);
+      state.evaluator = window.STUDENTS[0] || "";
+      state.partnerCount = Math.min(3, Math.max(1, window.STUDENTS.length - 1));
+      state.selfEval = { scores: {}, highlight: "", reminder: "" };
+      state.partners = window.STUDENTS.filter(x => x !== state.evaluator).slice(0, state.partnerCount).map(target => ({ target, scores: {}, highlight: "", reminder: "" }));
+      state.activeStepType = "self"; state.activePartnerIdx = 0;
+      restoreDraftIfAvailable();
+      window.syncAllRosterUI();
+      renderEvaluationForm();
       rosterSync.dirty = false;
       if (typeof window.subscribeToClassRoom === "function") {
         window.subscribeToClassRoom(newCode);
@@ -3299,7 +3366,7 @@
     window.cloudState = {
       isReady: false,
       isConnected: false,
-      roomCode: "201-1151",
+      roomCode: INITIAL_ROOM_CODE,
       db: null,
       auth: null,
       appId: "student-e0fdc",
@@ -3394,6 +3461,7 @@
             JSON.stringify(data.students) !== JSON.stringify(window.STUDENTS)
           ) {
             window.STUDENTS = [...data.students];
+            saveCachedStudentsForRoom(roomCode, window.STUDENTS);
             window.syncAllRosterUI();
             renderEvaluationForm();
           }
