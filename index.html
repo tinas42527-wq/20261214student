@@ -2621,6 +2621,21 @@
         }
       }
 
+      if (!state.selfEval.highlight || !state.selfEval.highlight.trim()) {
+        const ok = window.confirm("自我評語還沒寫，確定送出？\n\n第 19 題「這學期我最欣賞自己的表現」目前是空白，寫一句給自己，之後的個人成長能量卡會看得到。");
+        if (!ok) {
+          switchActiveStep("self", 0);
+          setTimeout(() => {
+            const el = document.getElementById("input-highlight");
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+              el.focus({ preventScroll: true });
+            }
+          }, 80);
+          return;
+        }
+      }
+
       ensureAllStudentsHaveCardData();
 
       const selfDimAvg = computeSixDimAverages(state.selfEval.scores);
